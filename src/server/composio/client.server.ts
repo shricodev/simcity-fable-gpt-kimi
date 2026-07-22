@@ -39,10 +39,18 @@ export async function executeTool(
     return { ok: false, data: {}, error: "Composio API key or user id is not configured." };
   }
   const timeoutMs = opts?.timeoutMs ?? 15_000;
+  // Use the pinned toolkit version when configured; otherwise the SDK resolves
+  // "latest", which requires dangerouslySkipVersionCheck for manual execution.
+  const pinned = slug.startsWith("SLACK_")
+    ? env.slackToolkitVersion
+    : slug.startsWith("GOOGLESHEETS_")
+      ? env.sheetsToolkitVersion
+      : undefined;
   try {
     const exec = getComposio().tools.execute(slug, {
       userId: env.userId,
       arguments: args,
+      ...(pinned ? { version: pinned } : { dangerouslySkipVersionCheck: true }),
       ...(opts?.connectedAccountId ? { connectedAccountId: opts.connectedAccountId } : {}),
     });
     const res = await Promise.race([
