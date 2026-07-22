@@ -65,6 +65,11 @@ export function createBuilding(
     age: options.age ?? 24 + (hash(seed, x, z, 9) % 40),
     constructionCost: options.constructionCost ?? 0,
     condition: 100,
+    disasterStatus: "normal",
+    damage: 0,
+    outputMultiplier: 1,
+    temporarilyUninhabitable: false,
+    recoveryProgress: 1,
   };
 }
 
@@ -110,4 +115,3 @@ export function generateStarterCity(seed: number) {
 
   return { roads, buildings, zones: {}, funds: BALANCE.startingFunds };
 }
-

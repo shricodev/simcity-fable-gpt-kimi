@@ -39,7 +39,8 @@ export const CITY_ASSETS: Record<string, AssetDefinition> = {
   "fence-01": asset("/assets/city/environment/fence-01.glb"),
   "streetlight-square-01": asset("/assets/city/environment/streetlight-square-01.glb"),
   "streetlight-curved-01": asset("/assets/city/environment/streetlight-curved-01.glb"),
+  "cone-01": asset("/assets/city/environment/cone-01.glb"),
+  "sign-01": asset("/assets/city/environment/sign-01.glb"),
 };
 
 export const VEHICLE_ASSETS = ["vehicle-sedan", "vehicle-suv", "vehicle-taxi", "vehicle-van", "vehicle-delivery"];
-

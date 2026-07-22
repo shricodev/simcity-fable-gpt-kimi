@@ -50,6 +50,7 @@ function RoadTile({ road }: { road: ReturnType<typeof useCityStore.getState>["ro
   const selected = useCityStore((state) => state.selection?.kind === "road" && state.selection.id === road.id);
   const setSelection = useCityStore((state) => state.setSelection);
   const activeTool = useCityStore((state) => state.activeTool);
+  const wetness = useCityStore((state) => state.stormIntensity);
   const visual = roadVisual(road.connections);
   const [wx, , wz] = toWorld(road.x, road.z);
   return (
@@ -62,9 +63,56 @@ function RoadTile({ road }: { road: ReturnType<typeof useCityStore.getState>["ro
       }}
     >
       <AssetModel assetId={visual.assetId} castShadows={false} rotation={[0, visual.rotation, 0]} />
+      {wetness > 0.03 && <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[0.88, 0.88]} />
+        <meshStandardMaterial color="#31586a" metalness={0.72} roughness={0.2} transparent opacity={wetness * 0.28} depthWrite={false} />
+      </mesh>}
+      {road.blocked && <group position={[0, 0.13, 0]}>
+        <mesh position={[0, -0.07, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[0.42, 28]} /><meshBasicMaterial color="#3890a8" transparent opacity={0.5} depthWrite={false} /></mesh>
+        {[-0.28, 0, 0.28].map((x) => <AssetModel key={x} assetId="cone-01" position={[x, 0, 0]} scale={0.8} castShadows={false} />)}
+      </group>}
       {selected && <SelectionMark color="#9ce4ff" />}
     </group>
   );
+}
+
+function FireEffect({ height = 0.8, contained = false }: { height?: number; contained?: boolean }) {
+  const group = useRef<THREE.Group>(null);
+  const embers = useRef<THREE.Points>(null);
+  const texture = useMemo(() => {
+    const canvas = document.createElement("canvas"); canvas.width = 64; canvas.height = 96;
+    const context = canvas.getContext("2d")!;
+    const gradient = context.createRadialGradient(32, 62, 2, 32, 52, 34);
+    gradient.addColorStop(0, "#fff7ad"); gradient.addColorStop(0.3, "#ff9d2e"); gradient.addColorStop(0.72, "#e64218"); gradient.addColorStop(1, "rgba(80,8,0,0)");
+    context.fillStyle = gradient; context.beginPath(); context.ellipse(32, 52, 28, 43, 0, 0, Math.PI * 2); context.fill();
+    const result = new THREE.CanvasTexture(canvas); result.colorSpace = THREE.SRGBColorSpace; return result;
+  }, []);
+  const emberPositions = useMemo(() => {
+    const values = new Float32Array(54 * 3);
+    for (let index = 0; index < 54; index += 1) { values[index * 3] = (hash(991, index, 1) / 0xffffffff - 0.5) * 0.75; values[index * 3 + 1] = hash(991, index, 2) / 0xffffffff * 1.4; values[index * 3 + 2] = (hash(991, index, 3) / 0xffffffff - 0.5) * 0.65; }
+    return values;
+  }, []);
+  useFrame(({ clock }, delta) => {
+    if (group.current) {
+      group.current.children.slice(0, 4).forEach((child, index) => {
+        child.scale.setScalar((contained ? 0.42 : 0.76) + Math.sin(clock.elapsedTime * (7 + index) + index) * 0.1);
+        child.position.x = Math.sin(clock.elapsedTime * 3 + index) * 0.08 + (index - 1.5) * 0.14;
+      });
+    }
+    if (embers.current) {
+      const array = (embers.current.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array;
+      for (let index = 0; index < array.length; index += 3) { array[index + 1] += delta * (contained ? 0.15 : 0.6); if (array[index + 1] > 1.5) array[index + 1] = 0.1; }
+      embers.current.geometry.attributes.position.needsUpdate = true;
+    }
+  });
+  return <group ref={group} position={[0, height, 0]}>
+    {[0, 1, 2, 3].map((index) => <sprite key={index} position={[(index - 1.5) * 0.14, index % 2 * 0.16, (index % 2 ? -1 : 1) * 0.08]} scale={[0.65, 1, 1]}>
+      <spriteMaterial map={texture} transparent opacity={contained ? 0.35 : 0.9} depthWrite={false} toneMapped={false} />
+    </sprite>)}
+    <points ref={embers}><bufferGeometry><bufferAttribute attach="attributes-position" args={[emberPositions, 3]} /></bufferGeometry><pointsMaterial color="#ffad45" size={0.055} transparent opacity={contained ? 0.2 : 0.8} depthWrite={false} /></points>
+    {!contained && <pointLight color="#ff6b28" intensity={3.2} distance={4.2} decay={2} position={[0, 0.45, 0]} />}
+    <Smoke position={[0, 0.65, 0]} />
+  </group>;
 }
 
 function ParkModel({ night }: { night: number }) {
@@ -144,6 +192,7 @@ function Building({ building, night }: { building: BuildingEntity; night: number
   const selected = useCityStore((state) => state.selection?.kind === "building" && state.selection.id === building.id);
   const setSelection = useCityStore((state) => state.setSelection);
   const activeTool = useCityStore((state) => state.activeTool);
+  const containedTarget = useCityStore((state) => state.activeIncident?.targetBuildingId === building.id && (state.activeIncident.status === "contained" || state.activeIncident.status === "recovering"));
   const [wx, , wz] = toWorld(building.x + (building.footprint[0] - 1) / 2, building.z + (building.footprint[1] - 1) / 2);
   const rise = useRef(0);
   useFrame((_, delta) => {
@@ -172,6 +221,12 @@ function Building({ building, night }: { building: BuildingEntity; night: number
       {building.kind === "park" ? <ParkModel night={night} /> : building.kind === "power" ? <PowerModel /> : (
         <AssetModel assetId={building.assetId} position={[0, 0.05, 0]} rotation={[0, building.rotation, 0]} />
       )}
+      {building.damage > 0 && <>
+        <mesh position={[0, 0.085, 0]}><boxGeometry args={[building.footprint[0] * 0.72, 0.04, building.footprint[1] * 0.72]} /><meshStandardMaterial color="#261d19" transparent opacity={Math.min(0.78, 0.2 + building.damage / 120)} roughness={1} /></mesh>
+        {building.damage > 35 && [-0.28, 0, 0.24].map((x, index) => <mesh key={x} position={[x, 0.1, 0.35 - index * 0.28]} rotation={[index, x, 0]}><boxGeometry args={[0.15, 0.08, 0.12]} /><meshStandardMaterial color="#42352e" /></mesh>)}
+      </>}
+      {(building.disasterStatus === "burning" || building.disasterStatus === "threatened") && <FireEffect contained={building.disasterStatus === "threatened"} height={building.level === 2 ? 1.2 : 0.7} />}
+      {containedTarget && <Smoke position={[0, building.level === 2 ? 1.35 : 0.85, 0]} />}
       {(building.kind === "residential" || building.kind === "commercial" || building.kind === "cityHall" || building.kind === "fire") && building.powered && (
         <group position={[0, building.kind === "cityHall" ? 1.15 : 0.55, 0.48]}>
           {[-0.22, 0.22].map((x) => (
@@ -342,11 +397,53 @@ function FeedbackLayer() {
   })}</>;
 }
 
+function RainEffects() {
+  const intensity = useCityStore((state) => state.stormIntensity);
+  const points = useRef<THREE.Points>(null);
+  const mist = useRef<THREE.Mesh>(null);
+  const lightning = useRef<THREE.PointLight>(null);
+  const count = 1500;
+  const positions = useMemo(() => {
+    const values = new Float32Array(count * 3);
+    for (let index = 0; index < count; index += 1) {
+      values[index * 3] = (hash(440, index, 1) / 0xffffffff - 0.5) * 28;
+      values[index * 3 + 1] = hash(440, index, 2) / 0xffffffff * 15;
+      values[index * 3 + 2] = (hash(440, index, 3) / 0xffffffff - 0.5) * 24;
+    }
+    return values;
+  }, []);
+  useFrame(({ camera, clock }, delta) => {
+    if (lightning.current) {
+      const phase = clock.elapsedTime % 8.7;
+      lightning.current.intensity = intensity > 0.72 && phase < 0.12 ? (1 - phase / 0.12) * 18 : 0;
+    }
+    if (!points.current || intensity <= 0.01) return;
+    points.current.position.x = camera.position.x * 0.18;
+    points.current.position.z = camera.position.z * 0.12 - 2;
+    const array = (points.current.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array;
+    for (let index = 0; index < array.length; index += 3) {
+      array[index + 1] -= delta * (13 + (index % 7)) * (0.55 + intensity * 0.45);
+      array[index] -= delta * 0.55;
+      if (array[index + 1] < 0) { array[index + 1] = 13 + (index % 11) * 0.2; array[index] = ((index * 47) % 280) / 10 - 14; }
+    }
+    points.current.geometry.attributes.position.needsUpdate = true;
+    if (mist.current) mist.current.position.x = Math.sin(clock.elapsedTime * 0.17) * 2;
+  });
+  if (intensity <= 0.01) return null;
+  return <group>
+    <points ref={points} frustumCulled={false}><bufferGeometry><bufferAttribute attach="attributes-position" args={[positions, 3]} /></bufferGeometry><pointsMaterial color="#bde8f2" size={0.055} transparent opacity={0.34 + intensity * 0.48} depthWrite={false} /></points>
+    <mesh ref={mist} position={[0, 0.2, -1]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[25, 19]} /><meshBasicMaterial color="#a9cbd2" transparent opacity={intensity * 0.065} depthWrite={false} /></mesh>
+    {[[-7, 5], [-2, 6], [4, 5.5], [8, 3]].map(([x, z], index) => <mesh key={index} position={[x, 0.065, z]} rotation={[-Math.PI / 2, 0, 0]} scale={[1 + index * 0.12, 0.55, 1]}><ringGeometry args={[0.16, 0.2, 28]} /><meshBasicMaterial color="#b8e2e8" transparent opacity={intensity * 0.36} depthWrite={false} /></mesh>)}
+    <pointLight ref={lightning} position={[0, 13, -1]} color="#d9efff" intensity={0} distance={38} decay={1.2} />
+  </group>;
+}
+
 function Traffic() {
   const roads = useCityStore((state) => state.roads);
   const population = useCityStore((state) => state.population);
+  const routeSignature = Object.values(roads).map((road) => `${road.id}:${road.blocked ? 1 : 0}`).join("|");
   const vehicles = useMemo(() => {
-    const roadList = Object.values(roads);
+    const roadList = Object.values(roads).filter((road) => !road.blocked);
     const count = Math.min(28, Math.max(15, Math.round(15 + population / 35)));
     const result = Array.from({ length: Math.min(count, roadList.length) }, (_, index) => {
       const start = roadList[hash(71, index, roadList.length) % roadList.length];
@@ -359,7 +456,8 @@ function Traffic() {
       return { id: index, route, progress: (index * 1.7) % Math.max(1, route.length - 1), asset: VEHICLE_ASSETS[index % VEHICLE_ASSETS.length], offset: index % 2 ? 0.12 : -0.12 };
     }).filter((item) => item.route.length > 1);
     return result;
-  }, [roads, population]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeSignature, population]);
   useEffect(() => {
     const counts = new Map<string, number>();
     vehicles.forEach((vehicle) => vehicle.route.forEach((point) => {
@@ -378,11 +476,12 @@ function Traffic() {
   const refs = useRef<(THREE.Group | null)[]>([]);
   useFrame((_, delta) => {
     const speed = useCityStore.getState().speed;
+    const weatherSpeed = useCityStore.getState().trafficMultiplier;
     if (!speed) return;
     vehicles.forEach((vehicle, index) => {
       const group = refs.current[index];
       if (!group) return;
-      vehicle.progress = (vehicle.progress + delta * 0.72 * speed) % (vehicle.route.length - 1);
+      vehicle.progress = (vehicle.progress + delta * 0.72 * speed * weatherSpeed) % (vehicle.route.length - 1);
       const segment = Math.floor(vehicle.progress);
       const t = vehicle.progress - segment;
       const from = vehicle.route[segment];
@@ -400,6 +499,31 @@ function Traffic() {
       <AssetModel assetId={vehicle.asset} castShadows={false} />
     </group>
   ))}</>;
+}
+
+function EmergencyVehicle() {
+  const response = useCityStore((state) => state.activeIncident?.response);
+  const group = useRef<THREE.Group>(null);
+  const lights = useRef<THREE.Group>(null);
+  const destination = useRef(new THREE.Vector3());
+  useFrame(({ clock }) => {
+    if (!group.current || !response?.route.length) return;
+    const segment = Math.min(Math.floor(response.progress), response.route.length - 1);
+    const nextIndex = Math.min(segment + 1, response.route.length - 1);
+    const from = response.route[segment]; const to = response.route[nextIndex];
+    const [fx, , fz] = toWorld(from.x, from.z); const [tx, , tz] = toWorld(to.x, to.z);
+    const t = Math.min(1, response.progress - segment);
+    destination.current.set(THREE.MathUtils.lerp(fx, tx, t), 0.11, THREE.MathUtils.lerp(fz, tz, t));
+    group.current.position.lerp(destination.current, 0.22);
+    group.current.rotation.y = Math.atan2(tx - fx, tz - fz);
+    if (lights.current) lights.current.children.forEach((child, index) => { child.visible = Math.floor(clock.elapsedTime * 7 + index) % 2 === 0; });
+  });
+  if (!response || response.status === "complete") return null;
+  return <group ref={group}>
+    <AssetModel assetId="vehicle-van" castShadows={false} />
+    <mesh position={[0, 0.12, 0]}><boxGeometry args={[0.26, 0.055, 0.38]} /><meshStandardMaterial color="#c83f35" roughness={0.45} /></mesh>
+    <group ref={lights} position={[0, 0.19, 0]}>{[-0.08, 0.08].map((x, index) => <mesh key={x} position={[x, 0, 0]}><boxGeometry args={[0.07, 0.045, 0.07]} /><meshBasicMaterial color={index ? "#51a8ff" : "#ff4b39"} toneMapped={false} /></mesh>)}</group>
+  </group>;
 }
 
 const cameraPresets = {
@@ -453,13 +577,14 @@ function CameraRig() {
 function Lighting() {
   const time = useCityStore((state) => state.timeOfDay);
   const night = Math.min(1, Math.max(0, 1 - Math.max(0, Math.sin(((time - 6) / 24) * Math.PI * 2))));
-  const background = night > 0.6 ? "#23354a" : night > 0.3 ? "#708ba0" : "#b9d9df";
+  const storm = useCityStore((state) => state.stormIntensity);
+  const background = storm > 0.02 ? new THREE.Color(night > 0.5 ? "#1d2c3e" : "#6b8791").lerp(new THREE.Color("#425e69"), storm * 0.65) : new THREE.Color(night > 0.6 ? "#23354a" : night > 0.3 ? "#708ba0" : "#b9d9df");
   return (
     <>
       <color attach="background" args={[background]} />
-      <fog attach="fog" args={[background, 28, 66]} />
-      <hemisphereLight args={[night > 0.5 ? "#6e86ad" : "#e5f4f4", "#45513e", 1.7 - night * 0.65]} />
-      <directionalLight castShadow position={[12, 20, 9]} intensity={2.25 - night * 1.45} color={night > 0.5 ? "#9db4db" : "#fff0cf"} shadow-mapSize={[1024, 1024]} shadow-camera-left={-18} shadow-camera-right={18} shadow-camera-top={18} shadow-camera-bottom={-18} shadow-bias={-0.00035} />
+      <fog attach="fog" args={[background, 20 - storm * 5, 62 - storm * 26]} />
+      <hemisphereLight args={[night > 0.5 ? "#6e86ad" : "#e5f4f4", "#45513e", (1.7 - night * 0.65) * (1 - storm * 0.38)]} />
+      <directionalLight castShadow position={[12, 20, 9]} intensity={(2.25 - night * 1.45) * (1 - storm * 0.58)} color={storm > 0.1 ? "#b6d2dc" : night > 0.5 ? "#9db4db" : "#fff0cf"} shadow-mapSize={[1024, 1024]} shadow-camera-left={-18} shadow-camera-right={18} shadow-camera-top={18} shadow-camera-bottom={-18} shadow-bias={-0.00035} />
       <directionalLight position={[-10, 8, -12]} intensity={0.32 + night * 0.22} color="#7394bc" />
     </>
   );
@@ -503,6 +628,8 @@ function CityScene() {
       {Object.values(buildings).map((building) => <Building key={building.id} building={building} night={night} />)}
       {Object.values(zones).map((zone) => <Zone key={zone.id} zone={zone} />)}
       <Traffic />
+      <EmergencyVehicle />
+      <RainEffects />
       <InteractionPlane />
       <FeedbackLayer />
       <SimulationLoop />

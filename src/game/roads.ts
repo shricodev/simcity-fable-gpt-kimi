@@ -52,7 +52,7 @@ export function roadVisual(mask: number): { assetId: string; rotation: number } 
 export function findRoute(roads: Record<string, RoadEntity>, start: GridPosition, end: GridPosition): GridPosition[] {
   const startKey = gridKey(start.x, start.z);
   const endKey = gridKey(end.x, end.z);
-  if (!roads[startKey] || !roads[endKey]) return [];
+  if (!roads[startKey] || !roads[endKey] || roads[startKey].blocked || roads[endKey].blocked) return [];
   const queue = [startKey];
   const previous = new Map<string, string | null>([[startKey, null]]);
   while (queue.length) {
@@ -77,4 +77,3 @@ export function findRoute(roads: Record<string, RoadEntity>, start: GridPosition
   }
   return path;
 }
-

@@ -2,8 +2,11 @@
 
 import {
   Building2,
+  AlertTriangle,
   Camera,
   CircleDollarSign,
+  CheckCircle2,
+  CloudRain,
   Clock3,
   Factory,
   Flame,
@@ -19,8 +22,11 @@ import {
   Pickaxe,
   Play,
   RotateCcw,
+  Radio,
+  RefreshCw,
   Route,
   ShieldCheck,
+  Siren,
   Sparkles,
   Sun,
   Trees,
@@ -29,7 +35,8 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { useEffect, type ComponentType } from "react";
+import { useCallback, useEffect, useState, type ComponentType } from "react";
+import { IncidentReporting } from "./IncidentReporting";
 import { TOOL_COSTS } from "./config";
 import { getSelectedEntity, useCityStore } from "./store";
 import type { BuildingEntity, RoadEntity, SimSpeed, Tool, ZoneEntity } from "./types";
@@ -145,6 +152,58 @@ function CityPulse() {
   );
 }
 
+type IntegrationHealth = {
+  configured: boolean;
+  slack: { configured: boolean; connected: boolean; channelAccessible: boolean; error?: string };
+  googleSheets: { configured: boolean; connected: boolean; spreadsheetAccessible: boolean; sheetAvailable: boolean; error?: string };
+};
+
+function EmergencyOperations() {
+  const active = useCityStore((state) => state.activeIncident);
+  const latest = useCityStore((state) => state.incidentHistory[0]);
+  const incident = active ?? latest;
+  const startRain = useCityStore((state) => state.startRain);
+  const startFire = useCityStore((state) => state.startFire);
+  const retry = useCityStore((state) => state.retryIncidentEvent);
+  const selection = useCityStore((state) => state.selection);
+  const buildings = useCityStore((state) => state.buildings);
+  const [health, setHealth] = useState<IntegrationHealth | null>(null);
+  const [checking, setChecking] = useState(false);
+  const checkHealth = useCallback(async () => {
+    setChecking(true);
+    try { const response = await fetch("/api/integrations/health", { cache: "no-store" }); setHealth(await response.json()); }
+    catch { setHealth({ configured: false, slack: { configured: false, connected: false, channelAccessible: false, error: "Health check unavailable." }, googleSheets: { configured: false, connected: false, spreadsheetAccessible: false, sheetAvailable: false, error: "Health check unavailable." } }); }
+    finally { setChecking(false); }
+  }, []);
+  useEffect(() => { const timer = window.setTimeout(checkHealth, 0); return () => window.clearTimeout(timer); }, [checkHealth]);
+  const selectedName = selection?.kind === "building" ? buildings[selection.id]?.name : undefined;
+  const duration = incident ? Math.round((incident.resolvedAt ? incident.resolvedAt - incident.startedAt : incident.elapsed * 1000) / 1000) : 0;
+  return <aside className={`emergency-panel panel ${active ? `incident-${active.type}` : ""}`}>
+    <div className="emergency-heading"><span><Siren size={16} />Emergency Operations</span><button onClick={checkHealth} title="Check integrations" disabled={checking}><RefreshCw size={13} className={checking ? "spin" : ""} /></button></div>
+    <div className="integration-row">
+      <span className={health?.slack.connected && health.slack.channelAccessible ? "online" : "offline"}>{health?.slack.connected && health.slack.channelAccessible ? <CheckCircle2 size={11} /> : <AlertTriangle size={11} />}Slack</span>
+      <span className={health?.googleSheets.connected && health.googleSheets.spreadsheetAccessible && health.googleSheets.sheetAvailable ? "online" : "offline"}>{health?.googleSheets.connected && health.googleSheets.spreadsheetAccessible && health.googleSheets.sheetAvailable ? <CheckCircle2 size={11} /> : <AlertTriangle size={11} />}Sheets</span>
+    </div>
+    {!health?.configured && <p className="integration-note">Integration configuration is incomplete; city simulation remains available.</p>}
+    <div className="disaster-actions">
+      <button className="rain-action" onClick={startRain} disabled={Boolean(active)} title={active ? `Complete ${active.id} first` : "Begin heavy rain"}><CloudRain size={18} /><span>Heavy rain</span></button>
+      <button className="fire-action" onClick={startFire} disabled={Boolean(active)} title={active ? `Complete ${active.id} first` : selectedName ? `Start fire at ${selectedName}` : "Automatically choose an eligible building"}><Flame size={18} /><span>Start fire</span></button>
+    </div>
+    {selectedName && !active && <p className="target-hint">Fire target: <b>{selectedName}</b></p>}
+    {incident ? <>
+      <div className="incident-summary"><div><small>{incident.type === "rain" ? "WEATHER INCIDENT" : "BUILDING FIRE"}</small><strong>{incident.id}</strong></div><span className={`severity ${incident.severity}`}>{incident.status}</span></div>
+      <div className="incident-phase"><Radio size={13} /><span>{incident.phase}</span><time>{duration}s</time></div>
+      <div className="incident-grid"><span><b>{incident.peakAffectedBuildingCount}</b>Affected</span><span><b>{incident.peakBlockedRoadCount}</b>Roads</span><span><b>{incident.peakPowerCapacityLoss}</b>MW lost</span><span><b>${Math.round(incident.economicLoss).toLocaleString()}</b>Loss</span></div>
+      {incident.response && <div className="response-line"><Siren size={12} /><span>{incident.response.stationName}</span><b>{incident.response.status}</b></div>}
+      <div className="incident-timeline">{incident.timeline.slice(-5).reverse().map((event) => <div key={event.id}>
+        <i className={event.externalReportStatus} /><span>{event.message}</span>
+        {event.externalReportStatus === "failed" && <button onClick={() => retry(event.id)} title={event.reportingError ?? "Retry report"}><RefreshCw size={11} /></button>}
+      </div>)}</div>
+      <div className="report-state"><span>Slack: <b className={incident.slackStatus}>{incident.slackStatus}</b></span><span>Sheet: <b className={incident.sheetLogged ? "sent" : incident.sheetStatus}>{incident.sheetLogged ? "logged" : incident.sheetStatus}</b></span></div>
+    </> : <div className="operations-quiet"><ShieldCheck size={18} /><span>No active emergency</span><small>City systems are operating normally.</small></div>}
+  </aside>;
+}
+
 function InspectorRow({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return <div className="inspector-row"><span>{label}</span><strong className={tone}>{value}</strong></div>;
 }
@@ -198,6 +257,10 @@ function Inspector() {
       {residential && <InspectorRow label="Occupancy" value={`${Math.round(building.occupancy)} / ${building.capacity}`} />}
       {productive && <InspectorRow label="Jobs filled" value={`${building.jobsFilled} / ${building.jobs}`} />}
       <InspectorRow label="Power" value={building.powered ? "Online" : "Offline"} tone={building.powered ? "positive" : "critical"} />
+      <InspectorRow label="Condition" value={building.disasterStatus === "normal" ? "Normal" : building.disasterStatus.replaceAll("_", " ")} tone={building.disasterStatus === "normal" ? "positive" : building.disasterStatus === "burning" ? "critical" : "warning"} />
+      {building.damage > 0 && <InspectorRow label="Damage" value={`${Math.round(building.damage)}%`} tone="critical" />}
+      {building.outputMultiplier < 1 && <InspectorRow label="Economic output" value={`${Math.round(building.outputMultiplier * 100)}%`} tone="warning" />}
+      {building.incidentId && <InspectorRow label="Incident" value={building.incidentId} tone="critical" />}
       <InspectorRow label="Road access" value={building.roadAccess ? "Connected" : "Missing"} tone={building.roadAccess ? "positive" : "warning"} />
       {building.kind === "power" && <InspectorRow label="Grid output" value={`${powerUsage} / ${powerCapacity} MW`} />}
       {building.kind === "fire" && <InspectorRow label="Service radius" value="5 tiles" />}
@@ -311,11 +374,13 @@ export function GameUI() {
       </header>
       {alert && <div className="alert-banner"><Zap size={15} /><span>{alert}</span></div>}
       <CityPulse />
+      <EmergencyOperations />
       <CameraMenu />
       <Inspector />
       <ToolDock />
       <Welcome />
       <ResetDialog />
+      <IncidentReporting />
     </div>
   );
 }
