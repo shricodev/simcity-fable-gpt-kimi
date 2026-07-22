@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AI SimCity Benchmark Starter",
-  description: "Starter project for a browser-based SimCity-inspired AI coding benchmark.",
+  title: "Meridian Bay | City Builder",
+  description: "Shape a living waterfront city in Meridian Bay.",
 };
 
 export default function RootLayout({
