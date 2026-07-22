@@ -1,0 +1,514 @@
+{
+  "buildings": [
+    {
+      "id": "residential-house-01",
+      "name": "Suburban House 1",
+      "path": "/assets/city/buildings/residential/residential-house-01.glb",
+      "category": "residential",
+      "level": 1,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "residential-house-02",
+      "name": "Suburban House 2",
+      "path": "/assets/city/buildings/residential/residential-house-02.glb",
+      "category": "residential",
+      "level": 1,
+      "footprint": [
+        2,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "residential-house-03",
+      "name": "Suburban House 3",
+      "path": "/assets/city/buildings/residential/residential-house-03.glb",
+      "category": "residential",
+      "level": 1,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "residential-house-04",
+      "name": "Suburban House 4",
+      "path": "/assets/city/buildings/residential/residential-house-04.glb",
+      "category": "residential",
+      "level": 1,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "residential-house-05",
+      "name": "Suburban House 5",
+      "path": "/assets/city/buildings/residential/residential-house-05.glb",
+      "category": "residential",
+      "level": 1,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "residential-house-06",
+      "name": "Suburban House 6",
+      "path": "/assets/city/buildings/residential/residential-house-06.glb",
+      "category": "residential",
+      "level": 1,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "residential-house-07",
+      "name": "Two-Story House 1",
+      "path": "/assets/city/buildings/residential/residential-house-07.glb",
+      "category": "residential",
+      "level": 1,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "residential-house-08",
+      "name": "Two-Story House 2",
+      "path": "/assets/city/buildings/residential/residential-house-08.glb",
+      "category": "residential",
+      "level": 1,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "residential-house-09",
+      "name": "Modern House 1",
+      "path": "/assets/city/buildings/residential/residential-house-09.glb",
+      "category": "residential",
+      "level": 1,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "residential-house-10",
+      "name": "Modern House 2",
+      "path": "/assets/city/buildings/residential/residential-house-10.glb",
+      "category": "residential",
+      "level": 1,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "residential-house-11",
+      "name": "Suburban House 7",
+      "path": "/assets/city/buildings/residential/residential-house-11.glb",
+      "category": "residential",
+      "level": 1,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "commercial-shop-01",
+      "name": "Corner Shop",
+      "path": "/assets/city/buildings/commercial/commercial-shop-01.glb",
+      "category": "commercial",
+      "level": 1,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "commercial-office-01",
+      "name": "Office Block",
+      "path": "/assets/city/buildings/commercial/commercial-office-01.glb",
+      "category": "commercial",
+      "level": 2,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "commercial-store-01",
+      "name": "Storefront",
+      "path": "/assets/city/buildings/commercial/commercial-store-01.glb",
+      "category": "commercial",
+      "level": 1,
+      "footprint": [
+        2,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "commercial-corner-shop-01",
+      "name": "Corner Store",
+      "path": "/assets/city/buildings/commercial/commercial-corner-shop-01.glb",
+      "category": "commercial",
+      "level": 1,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "commercial-shop-02",
+      "name": "Shop with Awning",
+      "path": "/assets/city/buildings/commercial/commercial-shop-02.glb",
+      "category": "commercial",
+      "level": 1,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "commercial-market-01",
+      "name": "Market Block",
+      "path": "/assets/city/buildings/commercial/commercial-market-01.glb",
+      "category": "commercial",
+      "level": 2,
+      "footprint": [
+        2,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "commercial-tower-01",
+      "name": "Office Tower",
+      "path": "/assets/city/buildings/commercial/commercial-tower-01.glb",
+      "category": "commercial",
+      "level": 3,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "industrial-warehouse-01",
+      "name": "Warehouse",
+      "path": "/assets/city/buildings/industrial/industrial-warehouse-01.glb",
+      "category": "industrial",
+      "level": 1,
+      "footprint": [
+        2,
+        2
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "industrial-warehouse-02",
+      "name": "Large Warehouse",
+      "path": "/assets/city/buildings/industrial/industrial-warehouse-02.glb",
+      "category": "industrial",
+      "level": 1,
+      "footprint": [
+        3,
+        2
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "industrial-utility-01",
+      "name": "Utility Building",
+      "path": "/assets/city/buildings/industrial/industrial-utility-01.glb",
+      "category": "industrial",
+      "level": 1,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "industrial-factory-01",
+      "name": "Factory Tower",
+      "path": "/assets/city/buildings/industrial/industrial-factory-01.glb",
+      "category": "industrial",
+      "level": 1,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "civic-hospital-01",
+      "name": "Hospital",
+      "path": "/assets/city/buildings/civic/civic-hospital-01.glb",
+      "category": "civic",
+      "level": 2,
+      "footprint": [
+        2,
+        2
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "civic-city-hall-01",
+      "name": "City Hall",
+      "path": "/assets/city/buildings/civic/civic-city-hall-01.glb",
+      "category": "civic",
+      "level": 2,
+      "footprint": [
+        2,
+        2
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "civic-tower-01",
+      "name": "Government Tower",
+      "path": "/assets/city/buildings/civic/civic-tower-01.glb",
+      "category": "civic",
+      "level": 2,
+      "footprint": [
+        1,
+        1
+      ],
+      "scale": 1,
+      "rotationY": 0
+    }
+  ],
+  "roads": [
+    {
+      "id": "road-straight",
+      "name": "Straight Road",
+      "path": "/assets/city/roads/road-straight.glb",
+      "connections": [
+        "north",
+        "south"
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "road-corner",
+      "name": "Corner Road",
+      "path": "/assets/city/roads/road-corner.glb",
+      "connections": [
+        "north",
+        "east"
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "road-t-junction",
+      "name": "T-Junction",
+      "path": "/assets/city/roads/road-t-junction.glb",
+      "connections": [
+        "north",
+        "south",
+        "east"
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "road-four-way",
+      "name": "Four-Way Intersection",
+      "path": "/assets/city/roads/road-four-way.glb",
+      "connections": [
+        "north",
+        "south",
+        "east",
+        "west"
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "road-dead-end",
+      "name": "Dead End",
+      "path": "/assets/city/roads/road-dead-end.glb",
+      "connections": [
+        "north"
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "road-crossing",
+      "name": "Pedestrian Crossing",
+      "path": "/assets/city/roads/road-crossing.glb",
+      "connections": [
+        "north",
+        "south"
+      ],
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "road-roundabout",
+      "name": "Roundabout",
+      "path": "/assets/city/roads/road-roundabout.glb",
+      "connections": [
+        "north",
+        "south",
+        "east",
+        "west"
+      ],
+      "scale": 1,
+      "rotationY": 0
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "vehicle-sedan",
+      "name": "Red Sedan",
+      "path": "/assets/city/vehicles/vehicle-sedan.glb",
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "vehicle-suv",
+      "name": "Green SUV",
+      "path": "/assets/city/vehicles/vehicle-suv.glb",
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "vehicle-taxi",
+      "name": "Taxi",
+      "path": "/assets/city/vehicles/vehicle-taxi.glb",
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "vehicle-van",
+      "name": "Blue Van",
+      "path": "/assets/city/vehicles/vehicle-van.glb",
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "vehicle-police",
+      "name": "Police Car",
+      "path": "/assets/city/vehicles/vehicle-police.glb",
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "vehicle-delivery",
+      "name": "Delivery Truck",
+      "path": "/assets/city/vehicles/vehicle-delivery.glb",
+      "scale": 1,
+      "rotationY": 0
+    }
+  ],
+  "environment": [
+    {
+      "id": "tree-large-01",
+      "name": "Large Tree",
+      "path": "/assets/city/environment/tree-large-01.glb",
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "tree-small-01",
+      "name": "Small Tree",
+      "path": "/assets/city/environment/tree-small-01.glb",
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "planter-01",
+      "name": "Planter",
+      "path": "/assets/city/environment/planter-01.glb",
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "fence-01",
+      "name": "Fence",
+      "path": "/assets/city/environment/fence-01.glb",
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "streetlight-square-01",
+      "name": "Street Light",
+      "path": "/assets/city/environment/streetlight-square-01.glb",
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "streetlight-curved-01",
+      "name": "Curved Street Light",
+      "path": "/assets/city/environment/streetlight-curved-01.glb",
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "sign-01",
+      "name": "Street Sign",
+      "path": "/assets/city/environment/sign-01.glb",
+      "scale": 1,
+      "rotationY": 0
+    },
+    {
+      "id": "cone-01",
+      "name": "Traffic Cone",
+      "path": "/assets/city/environment/cone-01.glb",
+      "scale": 1,
+      "rotationY": 0
+    }
+  ]
+}
