@@ -242,7 +242,6 @@ button {
   border: 1px solid var(--line);
   border-radius: 6px;
   box-shadow: 0 14px 35px rgba(7, 10, 9, 0.24), inset 0 1px rgba(255, 255, 255, 0.035);
-  backdrop-filter: blur(12px);
   pointer-events: auto;
 }
 
@@ -469,8 +468,7 @@ button {
 }
 
 .placement-label,
-.floating-feedback,
-.world-status {
+.floating-feedback {
   padding: 5px 8px;
   border-radius: 3px;
   background: rgba(20, 25, 23, 0.92);
@@ -487,7 +485,6 @@ button {
 .floating-feedback { animation: float-away 1700ms ease-out forwards; }
 .floating-feedback.good { color: #8ce5a3; }
 .floating-feedback.bad { color: #ffae9e; }
-.world-status { padding: 3px 5px; border-color: #da6859; color: #ffb5a9; font-size: 7px; }
 @keyframes float-away { 0% { opacity: 0; transform: translateY(7px) scale(0.9); } 16% { opacity: 1; transform: translateY(0) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-22px); } }
 
 .modal-backdrop {
@@ -497,11 +494,10 @@ button {
   display: grid;
   place-items: center;
   background: rgba(11, 15, 13, 0.45);
-  backdrop-filter: blur(2px);
   pointer-events: auto;
 }
 
-.welcome-backdrop { background: linear-gradient(90deg, rgba(10, 15, 13, 0.6), rgba(10, 15, 13, 0.08)); backdrop-filter: blur(1px); place-items: center start; padding-left: 8vw; }
+.welcome-backdrop { background: linear-gradient(90deg, rgba(10, 15, 13, 0.6), rgba(10, 15, 13, 0.08)); place-items: center start; padding-left: 8vw; }
 .welcome-panel {
   width: 392px;
   padding: 31px 33px 30px;

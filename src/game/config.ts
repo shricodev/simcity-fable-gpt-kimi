@@ -29,7 +29,7 @@ export const BALANCE = {
   economyTick: 3,
   developmentSeconds: 4,
   upgradeAge: 45,
-  powerCapacity: 180,
+  powerCapacity: 220,
   maintenance: { road: 0.6, power: 60, fire: 20, park: 8 },
   tax: {
     residential: 0.35,
@@ -76,4 +76,3 @@ export const toolToKind = (tool: Tool): BuildingKind | null => {
   if (tool === "power" || tool === "fire" || tool === "park") return tool;
   return null;
 };
-

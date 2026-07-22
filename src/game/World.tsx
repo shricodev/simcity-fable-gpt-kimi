@@ -1,27 +1,39 @@
 "use client";
 
 import { Clone, Edges, Html, OrbitControls, OrthographicCamera, useGLTF } from "@react-three/drei";
-import { Canvas, type ThreeElements, type ThreeEvent, useFrame } from "@react-three/fiber";
-import { Bloom, EffectComposer, N8AO } from "@react-three/postprocessing";
+import { Canvas, type ThreeElements, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { CITY_ASSETS, VEHICLE_ASSETS, preloadAssets } from "./assets";
+import { CITY_ASSETS, VEHICLE_ASSETS } from "./assets";
 import { TOOL_COSTS, TOOL_FOOTPRINTS } from "./config";
 import { hash } from "./generator";
 import { findRoute, roadVisual } from "./roads";
 import { useCityStore } from "./store";
 import { MAP_SIZE, toWorld, type BuildingEntity, type GridPosition, type ZoneEntity } from "./types";
 
-preloadAssets().forEach((path) => useGLTF.preload(path));
+type AssetModelProps = { assetId: string; castShadows?: boolean } & Omit<ThreeElements["group"], "ref" | "id">;
 
-function AssetModel({ assetId, ...props }: { assetId: string } & Omit<ThreeElements["group"], "ref" | "id">) {
+function LoadedAssetModel({ assetId, castShadows = true, ...props }: AssetModelProps) {
   const definition = CITY_ASSETS[assetId];
   const gltf = useGLTF(definition.path);
   return (
     <group {...props} scale={definition.scale ?? 1}>
-      <group rotation-y={definition.rotationY ?? 0}><Clone object={gltf.scene} deep castShadow receiveShadow /></group>
+      <group rotation-y={definition.rotationY ?? 0}><Clone object={gltf.scene} castShadow={castShadows} receiveShadow={castShadows} /></group>
     </group>
+  );
+}
+
+function AssetModel(props: AssetModelProps) {
+  return (
+    <Suspense fallback={
+      <mesh position={props.position} rotation={props.rotation} scale={props.scale}>
+        <boxGeometry args={[0.34, 0.18, 0.34]} />
+        <meshStandardMaterial color="#8b9a87" roughness={1} />
+      </mesh>
+    }>
+      <LoadedAssetModel {...props} />
+    </Suspense>
   );
 }
 
@@ -49,7 +61,7 @@ function RoadTile({ road }: { road: ReturnType<typeof useCityStore.getState>["ro
         setSelection({ kind: "road", id: road.id });
       }}
     >
-      <AssetModel assetId={visual.assetId} rotation={[0, visual.rotation, 0]} />
+      <AssetModel assetId={visual.assetId} castShadows={false} rotation={[0, visual.rotation, 0]} />
       {selected && <SelectionMark color="#9ce4ff" />}
     </group>
   );
@@ -76,7 +88,7 @@ function ParkModel({ night }: { night: number }) {
       <AssetModel assetId="planter-01" position={[0.22, 0.07, 0.26]} rotation={[0, Math.PI / 2, 0]} />
       {[[-0.72, 0], [0.72, 0]].map(([x, z], index) => (
         <group key={index} position={[x, 0.06, z]}>
-          <AssetModel assetId="streetlight-square-01" rotation={[0, index ? -Math.PI / 2 : Math.PI / 2, 0]} />
+          <AssetModel assetId="streetlight-square-01" castShadows={false} rotation={[0, index ? -Math.PI / 2 : Math.PI / 2, 0]} />
           <mesh position={[0, 0.56, 0]}>
             <sphereGeometry args={[0.045, 8, 8]} />
             <meshBasicMaterial color="#ffd98a" transparent opacity={0.25 + night * 0.75} />
@@ -171,7 +183,10 @@ function Building({ building, night }: { building: BuildingEntity; night: number
         </group>
       )}
       {!building.powered && building.kind !== "park" && (
-        <Html center position={[0, 1.45, 0]} distanceFactor={18} className="world-status"><span>NO POWER</span></Html>
+        <mesh position={[0, 0.12, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.27, 0.34, 24]} />
+          <meshBasicMaterial color="#e06d5d" transparent opacity={0.72} depthWrite={false} />
+        </mesh>
       )}
       {selected && <SelectionMark width={building.footprint[0]} depth={building.footprint[1]} color={tint} />}
       {selected && (building.kind === "park" || building.kind === "fire") && (
@@ -250,7 +265,7 @@ function Decorations({ night }: { night: number }) {
       {decorativeTrees.map(([x, z, scale], index) => <AssetModel key={`tree-${index}`} assetId={index % 3 ? "tree-small-01" : "tree-large-01"} position={[x, 0.03, z]} scale={scale} rotation={[0, index * 1.9, 0]} />)}
       {lampPositions.map((x, index) => (
         <group key={x} position={[x, 0.1, 7.93]}>
-          <AssetModel assetId="streetlight-curved-01" rotation={[0, index % 2 ? Math.PI : 0, 0]} />
+          <AssetModel assetId="streetlight-curved-01" castShadows={false} rotation={[0, index % 2 ? Math.PI : 0, 0]} />
           <mesh position={[0, 0.63, 0.13]}>
             <sphereGeometry args={[0.055, 8, 8]} />
             <meshBasicMaterial color="#ffd58b" transparent opacity={0.25 + night * 0.75} toneMapped={false} />
@@ -332,7 +347,7 @@ function Traffic() {
   const population = useCityStore((state) => state.population);
   const vehicles = useMemo(() => {
     const roadList = Object.values(roads);
-    const count = Math.min(35, Math.max(15, Math.round(15 + population / 30)));
+    const count = Math.min(28, Math.max(15, Math.round(15 + population / 35)));
     const result = Array.from({ length: Math.min(count, roadList.length) }, (_, index) => {
       const start = roadList[hash(71, index, roadList.length) % roadList.length];
       let end = roadList[hash(197, index, roadList.length, 3) % roadList.length];
@@ -382,7 +397,7 @@ function Traffic() {
   });
   return <>{vehicles.map((vehicle, index) => (
     <group key={vehicle.id} ref={(node) => { refs.current[index] = node; }}>
-      <AssetModel assetId={vehicle.asset} />
+      <AssetModel assetId={vehicle.asset} castShadows={false} />
     </group>
   ))}</>;
 }
@@ -437,19 +452,14 @@ function CameraRig() {
 
 function Lighting() {
   const time = useCityStore((state) => state.timeOfDay);
-  const sun = useRef<THREE.DirectionalLight>(null);
   const night = Math.min(1, Math.max(0, 1 - Math.max(0, Math.sin(((time - 6) / 24) * Math.PI * 2))));
   const background = night > 0.6 ? "#23354a" : night > 0.3 ? "#708ba0" : "#b9d9df";
-  useFrame(({ clock }) => {
-    if (!sun.current) return;
-    sun.current.position.x = Math.cos(clock.elapsedTime * 0.015) * 14;
-  });
   return (
     <>
       <color attach="background" args={[background]} />
       <fog attach="fog" args={[background, 28, 66]} />
       <hemisphereLight args={[night > 0.5 ? "#6e86ad" : "#e5f4f4", "#45513e", 1.7 - night * 0.65]} />
-      <directionalLight ref={sun} castShadow position={[12, 20, 9]} intensity={2.25 - night * 1.45} color={night > 0.5 ? "#9db4db" : "#fff0cf"} shadow-mapSize={[2048, 2048]} shadow-camera-left={-18} shadow-camera-right={18} shadow-camera-top={18} shadow-camera-bottom={-18} shadow-bias={-0.00035} />
+      <directionalLight castShadow position={[12, 20, 9]} intensity={2.25 - night * 1.45} color={night > 0.5 ? "#9db4db" : "#fff0cf"} shadow-mapSize={[1024, 1024]} shadow-camera-left={-18} shadow-camera-right={18} shadow-camera-top={18} shadow-camera-bottom={-18} shadow-bias={-0.00035} />
       <directionalLight position={[-10, 8, -12]} intensity={0.32 + night * 0.22} color="#7394bc" />
     </>
   );
@@ -459,11 +469,21 @@ function SimulationLoop() {
   const elapsed = useRef(0);
   useFrame((_, delta) => {
     elapsed.current += delta;
-    if (elapsed.current >= 0.2) {
+    if (elapsed.current >= 0.5) {
       useCityStore.getState().tick(elapsed.current);
       elapsed.current = 0;
     }
   });
+  return null;
+}
+
+function FrameLimiter() {
+  const invalidate = useThree((state) => state.invalidate);
+  const speed = useCityStore((state) => state.speed);
+  useEffect(() => {
+    const timer = window.setInterval(invalidate, speed === 0 ? 100 : 33);
+    return () => window.clearInterval(timer);
+  }, [invalidate, speed]);
   return null;
 }
 
@@ -486,10 +506,7 @@ function CityScene() {
       <InteractionPlane />
       <FeedbackLayer />
       <SimulationLoop />
-      <EffectComposer multisampling={0} enableNormalPass>
-        <N8AO aoRadius={1.35} intensity={1.15} distanceFalloff={0.72} />
-        <Bloom intensity={0.18 + night * 0.22} luminanceThreshold={1.15} mipmapBlur />
-      </EffectComposer>
+      <FrameLimiter />
     </>
   );
 }
@@ -503,8 +520,9 @@ export function CityWorld({ onReady }: { onReady: () => void }) {
   useEffect(() => { if (created) onReady(); }, [created, onReady]);
   return (
     <Canvas
-      shadows
-      dpr={[1, 1.55]}
+      shadows="percentage"
+      frameloop="demand"
+      dpr={[1, 1.25]}
       gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }}
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping;

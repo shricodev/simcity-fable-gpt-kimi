@@ -248,7 +248,7 @@ export const useCityStore = create<CityState>((set, get) => ({
   tick: (seconds) => {
     const state = get();
     if (!state.speed) return;
-    const dt = Math.min(seconds * state.speed, 0.5);
+    const dt = Math.min(seconds, 0.75) * state.speed;
     const buildings = Object.fromEntries(Object.entries(state.buildings).map(([id, building]) => [id, { ...building, age: building.age + dt }])) as Record<string, BuildingEntity>;
     const zones = Object.fromEntries(Object.entries(state.zones).map(([id, zone]) => [id, { ...zone }])) as Record<string, ZoneEntity>;
 

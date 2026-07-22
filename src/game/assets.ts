@@ -43,5 +43,3 @@ export const CITY_ASSETS: Record<string, AssetDefinition> = {
 
 export const VEHICLE_ASSETS = ["vehicle-sedan", "vehicle-suv", "vehicle-taxi", "vehicle-van", "vehicle-delivery"];
 
-export const preloadAssets = () => Object.values(CITY_ASSETS).map((value) => value.path);
-
