@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AI SimCity Benchmark Starter",
-  description: "Starter project for a browser-based SimCity-inspired AI coding benchmark.",
+  title: "Rivermont — City Builder",
+  description:
+    "Rivermont is a cozy riverside city-builder. Lay roads, zone neighborhoods, keep the power on and your citizens happy.",
 };
 
 export default function RootLayout({
