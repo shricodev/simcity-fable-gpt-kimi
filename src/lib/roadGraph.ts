@@ -54,8 +54,12 @@ export const ROAD_LUT: RoadPiece[] = (() => {
   return lut;
 })();
 
-/** BFS shortest path between two road tile indices. Honors tile.blocked. */
-export function bfsPath(tiles: Tile[], from: number, to: number): number[] | null {
+/**
+ * BFS shortest path between two road tile indices. Honors tile.blocked.
+ * `allowBlockedIdx` exempts one tile (e.g. a cordoned incident tile that an
+ * emergency vehicle is allowed to enter).
+ */
+export function bfsPath(tiles: Tile[], from: number, to: number, allowBlockedIdx?: number): number[] | null {
   if (from === to) return [from];
   const prev = new Int32Array(GRID * GRID).fill(-1);
   const queue = [from];
@@ -68,7 +72,7 @@ export function bfsPath(tiles: Tile[], from: number, to: number): number[] | nul
       if (!inBounds(nx, nz)) continue;
       const ni = idx(nx, nz);
       const t = tiles[ni];
-      if (t.kind !== "road" || t.blocked || prev[ni] !== -1) continue;
+      if (t.kind !== "road" || (t.blocked && ni !== allowBlockedIdx) || prev[ni] !== -1) continue;
       prev[ni] = cur;
       if (ni === to) {
         const path = [ni];

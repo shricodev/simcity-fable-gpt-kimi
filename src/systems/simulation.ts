@@ -1,8 +1,10 @@
 import { BALANCE } from "@/config/balance";
+import { DISASTER } from "@/config/disasters";
 import { maintenanceOf, powerUseOf, taxOf } from "@/lib/buildings";
 import { gameEvents } from "@/lib/events";
 import { idx } from "@/lib/grid";
 import { hasRoadAccess, roadDistanceField } from "@/lib/roadGraph";
+import { disasterModifiers, recordLoss } from "@/systems/disasters/fx";
 import { useGameStore } from "@/store/gameStore";
 import type { Building, HappinessFactor } from "@/types/game";
 
@@ -18,8 +20,9 @@ export function runEconomyTick() {
   const buildings: Record<string, Building> = {};
 
   // --- Power allocation (civic first, then oldest first) ---
+  // Disasters can temporarily reduce grid capacity (storm damage).
   const plantCount = list.filter((b) => b.kind === "power").length;
-  const capacity = plantCount * BALANCE.powerPlantCapacity;
+  const capacity = Math.round(plantCount * BALANCE.powerPlantCapacity * disasterModifiers.powerCapacityMult);
   const priority = [...list].sort((a, b) => {
     const pa = a.kind === "power" || a.kind === "fire" || a.kind === "civic" ? 0 : 1;
     const pb = b.kind === "power" || b.kind === "fire" || b.kind === "civic" ? 0 : 1;
@@ -29,12 +32,26 @@ export function runEconomyTick() {
   let demandedPower = 0;
   const dist = roadDistanceField(s.tiles);
   for (const b of priority) {
-    const use = powerUseOf(b.kind, b.level);
+    // Burning buildings are disconnected from the grid entirely.
+    const burning = b.status === "burning";
+    const use = burning ? 0 : powerUseOf(b.kind, b.level);
     demandedPower += use;
-    const powered = usage + use <= capacity;
+    const powered = !burning && usage + use <= capacity;
     if (powered) usage += use;
+    // Damaged buildings slowly recover on their own unless repaired.
+    let status = b.status;
+    let damage = b.damage;
+    if (status === "damaged") {
+      damage = Math.max(0, damage - DISASTER.fire.autoRepairRate);
+      if (damage < 0.02) {
+        damage = 0;
+        status = "ok";
+      }
+    }
     buildings[b.id] = {
       ...b,
+      status,
+      damage,
       powered,
       hasRoadAccess: hasRoadAccess(dist, b.x, b.z, b.w, b.d, BALANCE.roadAccessRadius),
     };
@@ -54,9 +71,11 @@ export function runEconomyTick() {
 
   for (const b of res) {
     const target =
-      b.powered && b.hasRoadAccess
-        ? b.capacity * clamp01(0.5 + s.demand.r * 0.55)
-        : b.occupancy * 0.55;
+      b.status === "burning"
+        ? b.occupancy * 0.25 // occupants evacuate a burning building fast
+        : b.powered && b.hasRoadAccess
+          ? b.capacity * clamp01(0.5 + s.demand.r * 0.55) * (1 - b.damage * 0.8)
+          : b.occupancy * 0.55;
     b.occupancy = Math.min(b.capacity, b.occupancy + (target - b.occupancy) * drift);
   }
   const population = Math.round(res.reduce((a, b) => a + b.occupancy, 0));
@@ -64,18 +83,38 @@ export function runEconomyTick() {
   const jobCapacity = work.reduce((a, b) => a + b.capacity, 0);
   const fillRatio = jobCapacity > 0 ? clamp01(workforce / jobCapacity) : 0;
   for (const b of work) {
-    const target = b.powered && b.hasRoadAccess ? b.capacity * fillRatio : b.occupancy * 0.5;
+    const target =
+      b.status === "burning"
+        ? b.occupancy * 0.25
+        : b.powered && b.hasRoadAccess
+          ? b.capacity * fillRatio * (1 - b.damage * 0.8)
+          : b.occupancy * 0.5;
     b.occupancy = Math.min(b.capacity, b.occupancy + (target - b.occupancy) * drift);
   }
   const jobs = Math.round(work.reduce((a, b) => a + b.occupancy, 0));
 
   // --- Cashflow ---
+  // Disaster effects suppress real income; the suppressed amount is recorded
+  // as the active incident's economic loss (never a made-up number).
   let income = 0;
   let expenses = 0;
+  let disasterLost = 0;
+  const stormTrade = disasterModifiers.stormActive;
   for (const b of all) {
-    if (b.powered && b.capacity > 0) income += taxOf(b.kind, b.level) * (b.occupancy / b.capacity);
+    const base = b.capacity > 0 ? taxOf(b.kind, b.level) * (b.occupancy / b.capacity) : 0;
+    let mult = b.powered ? 1 : 0;
+    if (b.status === "burning") mult = 0;
+    else if (mult > 0) {
+      if (b.damage > 0) mult *= 1 - b.damage;
+      if (stormTrade && (b.kind === "commercial" || b.kind === "industrial")) mult *= disasterModifiers.commerceIncomeMult;
+    }
+    income += base * mult;
+    if (b.status === "burning") disasterLost += base;
+    else if (b.powered) disasterLost += base * (1 - mult);
+    else if (disasterModifiers.powerCapacityMult < 1) disasterLost += base;
     expenses += maintenanceOf(b.kind);
   }
+  recordLoss(disasterLost);
   const roadTiles = s.tiles.reduce((a, t) => a + (t.kind === "road" ? 1 : 0), 0);
   expenses += roadTiles * BALANCE.maintenance.road;
   income = Math.round(income);
@@ -145,6 +184,11 @@ export function runEconomyTick() {
   if (netIncome > 0) {
     factors.push({ label: "A healthy economy lifts spirits", delta: 2 });
     target += 2;
+  }
+
+  if (disasterModifiers.happinessPenalty > 0) {
+    factors.push({ label: disasterModifiers.happinessLabel, delta: -disasterModifiers.happinessPenalty });
+    target -= disasterModifiers.happinessPenalty;
   }
 
   target = Math.max(5, Math.min(98, target));

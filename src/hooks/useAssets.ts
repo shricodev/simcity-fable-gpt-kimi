@@ -113,6 +113,27 @@ export function registerWindowMaterials(assetId: string, scene: THREE.Object3D) 
 }
 
 // ---------------------------------------------------------------------------
+// Wet roads: shared road materials registered once so the rain system can
+// lerp roughness/color for every instanced road piece at once, and restore
+// the exact originals afterwards.
+// ---------------------------------------------------------------------------
+export interface WetRoadMaterial {
+  mat: THREE.MeshStandardMaterial;
+  origRoughness: number;
+  origColor: THREE.Color;
+}
+export const roadMaterials: WetRoadMaterial[] = [];
+const roadMatSeen = new Set<THREE.Material>();
+
+function registerRoadMaterial(m: THREE.Material) {
+  if (roadMatSeen.has(m)) return;
+  roadMatSeen.add(m);
+  const std = m as THREE.MeshStandardMaterial;
+  if (!std.isMeshStandardMaterial) return;
+  roadMaterials.push({ mat: std, origRoughness: std.roughness, origColor: std.color.clone() });
+}
+
+// ---------------------------------------------------------------------------
 // Unpowered-building darkening: cached dark variants per original material.
 // ---------------------------------------------------------------------------
 const darkCache = new Map<THREE.Material, THREE.Material>();
@@ -191,6 +212,7 @@ export function useMeshSpecs(assetId: string, kind: NormKind): MeshSpec[] {
       if (!mesh.isMesh) return;
       const local = new THREE.Matrix4().multiplyMatrices(rootInverse, mesh.matrixWorld);
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      if (kind === "road") registerRoadMaterial(mats[0]);
       specs.push({
         geometry: mesh.geometry,
         material: mats[0],

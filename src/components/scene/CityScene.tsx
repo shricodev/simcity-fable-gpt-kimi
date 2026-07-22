@@ -6,6 +6,10 @@ import Effects from "@/components/scene/Effects";
 import FloatingTexts from "@/components/scene/FloatingTexts";
 import GhostPreview from "@/components/scene/GhostPreview";
 import Lighting from "@/components/scene/Lighting";
+import EmergencyVehicle from "@/components/scene/effects/EmergencyVehicle";
+import FireEffect from "@/components/scene/effects/FireEffect";
+import RainSystem from "@/components/scene/effects/RainSystem";
+import RoadBlockMarkers from "@/components/scene/effects/RoadBlockMarkers";
 import PlacementController from "@/components/scene/PlacementController";
 import Props from "@/components/scene/Props";
 import Roads from "@/components/scene/Roads";
@@ -24,6 +28,10 @@ export default function CityScene() {
       <Buildings />
       <Props />
       <Vehicles />
+      <RainSystem />
+      <FireEffect />
+      <EmergencyVehicle />
+      <RoadBlockMarkers />
       <PlacementController />
       <GhostPreview />
       <SelectionHighlight />

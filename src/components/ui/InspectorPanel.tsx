@@ -1,13 +1,16 @@
 "use client";
 
-import { Hammer, X } from "lucide-react";
+import { Flame, Hammer, Wrench, X } from "lucide-react";
 import { GRID } from "@/config/constants";
 import { BALANCE } from "@/config/balance";
+import { DISASTER } from "@/config/disasters";
 import { getAsset } from "@/data/catalog";
 import { KIND_LABEL, maintenanceOf, taxOf } from "@/lib/buildings";
+import { repairBuilding } from "@/systems/disasters/fire";
 import { getCars } from "@/systems/traffic";
 import { commitBulldoze } from "@/systems/placement";
 import { useGameStore } from "@/store/gameStore";
+import { useIncidentStore } from "@/store/incidentStore";
 
 function Row({ label, value, cls }: { label: string; value: string; cls?: string }) {
   return (
@@ -27,6 +30,8 @@ export default function InspectorPanel() {
   const building = useGameStore((s) => (s.selectedId ? s.buildings[s.selectedId] : undefined));
   const tiles = useGameStore((s) => s.tiles);
   const select = useGameStore((s) => s.select);
+  const cash = useGameStore((s) => s.cash);
+  const activeIncident = useIncidentStore((s) => s.active);
 
   if (!building && selectedRoad === null) return null;
 
@@ -66,7 +71,41 @@ export default function InspectorPanel() {
         <div className="insp-pills">
           <StatusPill ok={b.powered} good="Powered" bad="No power" />
           <StatusPill ok={b.hasRoadAccess} good="Road access" bad="No road access" />
+          {b.status === "burning" && (
+            <span className="pill pill--bad">
+              <Flame size={11} style={{ marginRight: 3 }} />
+              On fire
+            </span>
+          )}
+          {b.status === "damaged" && <span className="pill pill--bad">Fire damaged</span>}
         </div>
+
+        {b.status !== "ok" && (
+          <>
+            <Row label="Structural damage" value={`${Math.round(b.damage * 100)}%`} cls="stat--bad" />
+            <Row
+              label="Output"
+              value={b.status === "burning" ? "Offline" : `${Math.round((1 - b.damage) * 100)}%`}
+              cls={b.status === "burning" ? "stat--bad" : "stat--warn"}
+            />
+            {activeIncident && activeIncident.affectedBuildingIds.includes(b.id) && (
+              <Row label="Incident" value={activeIncident.id} />
+            )}
+            {b.status === "damaged" && (
+              <p className="insp-note">Recovering slowly on its own — or fund repairs to restore it now.</p>
+            )}
+          </>
+        )}
+
+        {b.status === "damaged" && (
+          <button
+            className="btn btn--primary btn--wide"
+            disabled={cash < Math.ceil(b.damage * DISASTER.fire.repairCostPerDamage)}
+            onClick={() => repairBuilding(b.id)}
+          >
+            <Wrench size={14} /> Fund repairs (${Math.ceil(b.damage * DISASTER.fire.repairCostPerDamage).toLocaleString()})
+          </button>
+        )}
 
         {tax > 0 && <Row label="Tax income" value={`+$${tax}/cycle`} cls="stat--good" />}
         {maint > 0 && <Row label="Maintenance" value={`-$${maint}/cycle`} cls="stat--bad" />}

@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { windowMaterials } from "@/hooks/useAssets";
 import { atmo } from "@/systems/atmosphere";
 import { dayClock } from "@/systems/dayClock";
+import { stormFx } from "@/systems/disasters/fx";
 
 interface Stop {
   h: number;
@@ -40,6 +41,14 @@ const cFog = new THREE.Color();
 const cA = new THREE.Color();
 const cB = new THREE.Color();
 const warmWindow = new THREE.Color("#ffc36b");
+
+// Storm palette — sampled day/night values lerp toward these while it rains.
+const STORM_SUN = new THREE.Color("#9aa7bd");
+const STORM_SKY = new THREE.Color("#66738c");
+const STORM_GROUND = new THREE.Color("#333a48");
+const STORM_BG = new THREE.Color("#525d72");
+const STORM_FOG = new THREE.Color("#6e7a90");
+const FLASH = new THREE.Color("#dfe8ff");
 
 function sample(h: number) {
   let i = 0;
@@ -81,9 +90,37 @@ export default function Lighting() {
     sun.shadow.needsUpdate = true;
   }, []);
 
-  useFrame(() => {
+  useFrame((_, delta) => {
     const h = dayClock.hours;
     const s = sample(h);
+
+    // ---- Storm post-processing over the sampled day/night values ----------
+    // Composed multiplicatively/lerped so everything returns to baseline the
+    // moment stormFx.intensity is 0 (no residue after an incident).
+    const storm = stormFx.intensity;
+    if (storm > 0.001) {
+      // Push less toward the gray palette at night so night stays dark.
+      const mix = storm * (0.3 + 0.65 * (1 - s.night));
+      cSun.lerp(STORM_SUN, mix * 0.75);
+      cSky.lerp(STORM_SKY, mix * 0.7);
+      cGround.lerp(STORM_GROUND, mix * 0.6);
+      cBg.lerp(STORM_BG, mix * 0.75);
+      cFog.lerp(STORM_FOG, mix * 0.8);
+      s.sunI *= 1 - 0.62 * storm;
+      s.hemiI *= 1 - 0.2 * storm;
+      // Lit windows read cozy through the rain.
+      s.glow = Math.max(s.glow, storm * 0.35);
+    }
+    // Lightning flash (set to 1 by the engine, decays here)
+    const flash = stormFx.lightning;
+    if (flash > 0.001) {
+      cBg.lerp(FLASH, flash * 0.45);
+      cFog.lerp(FLASH, flash * 0.3);
+      s.sunI += flash * 2.6;
+      s.hemiI += flash * 1.2;
+      stormFx.lightning = Math.max(0, flash * Math.exp(-7 * delta) - 0.002);
+    }
+
     atmo.glow = s.glow;
     atmo.night = s.night;
 
@@ -104,7 +141,12 @@ export default function Lighting() {
       hemi.intensity = s.hemiI;
     }
     bgRef.current?.copy(cBg);
-    fogRef.current?.color.copy(cFog);
+    if (fogRef.current) {
+      fogRef.current.color.copy(cFog);
+      // Rain closes visibility in; restores as the storm fades.
+      fogRef.current.near = THREE.MathUtils.lerp(65, 36, storm);
+      fogRef.current.far = THREE.MathUtils.lerp(220, 145, storm);
+    }
 
     // Warm lit windows at night — shared materials, all building clones follow
     for (const mat of windowMaterials) {

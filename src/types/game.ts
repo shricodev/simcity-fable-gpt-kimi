@@ -46,9 +46,13 @@ export interface Building {
   /** Sim-seconds timestamp of construction (drives rise animation + upgrade age). */
   builtAt: number;
   variantSeed: number;
-  /** Reserved for Section 2 (damage states). */
-  status: "ok";
+  /** Disaster state (Section 2). */
+  status: BuildingStatus;
+  /** Fire damage 0..1 — persists after an incident until repaired. */
+  damage: number;
 }
+
+export type BuildingStatus = "ok" | "burning" | "damaged";
 
 export interface HappinessFactor {
   label: string;

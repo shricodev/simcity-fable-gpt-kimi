@@ -1,7 +1,10 @@
 import type { Building, BuildingKind, GameStats } from "@/types/game";
+import type { CityIncident, IncidentTimelineEvent } from "@/types/incidents";
 
 /** Typed event bus — Section 2 (disasters, Composio) subscribes here. */
 export interface GameEvents {
+  /** A disaster timeline event was recorded (incident is a live snapshot). */
+  INCIDENT_EVENT: { incident: CityIncident; event: IncidentTimelineEvent };
   BUILDING_PLACED: { building: Building };
   BUILDING_DEVELOPED: { building: Building };
   BUILDING_UPGRADED: { building: Building };

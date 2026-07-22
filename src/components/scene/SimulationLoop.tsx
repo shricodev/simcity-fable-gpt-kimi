@@ -5,6 +5,7 @@ import { useRef } from "react";
 import { DEV_TICK, ECON_TICK } from "@/config/constants";
 import { runDevTick } from "@/systems/development";
 import { dayClock, simClock } from "@/systems/dayClock";
+import { runDisasterTick } from "@/systems/disasters/incidentEngine";
 import { runEconomyTick } from "@/systems/simulation";
 import { useGameStore } from "@/store/gameStore";
 
@@ -30,6 +31,7 @@ export default function SimulationLoop() {
         runEconomyTick();
         econAcc.current = 0;
       }
+      runDisasterTick(simDt);
     }
 
     // Coarse HUD clock sync (~4x/sec at most)

@@ -7,6 +7,7 @@ import CityScene from "@/components/scene/CityScene";
 import AlertsToast from "@/components/ui/AlertsToast";
 import CameraViews from "@/components/ui/CameraViews";
 import DemandWidget from "@/components/ui/DemandWidget";
+import EmergencyOpsPanel from "@/components/ui/EmergencyOpsPanel";
 import HUD from "@/components/ui/HUD";
 import InspectorPanel from "@/components/ui/InspectorPanel";
 import LoadingScreen from "@/components/ui/LoadingScreen";
@@ -15,6 +16,7 @@ import WelcomePanel from "@/components/ui/WelcomePanel";
 import { DPR_RANGE } from "@/config/constants";
 import { useKeyboard } from "@/hooks/useKeyboard";
 import { initGame } from "@/systems/gameControl";
+import { initReporter } from "@/systems/reporting/reporter";
 import { useGameStore } from "@/store/gameStore";
 import { Tool } from "@/types/game";
 
@@ -27,6 +29,7 @@ export default function Game() {
 
   useEffect(() => {
     initGame(seed);
+    initReporter();
     const t = setTimeout(() => setReady(true), 0);
     return () => clearTimeout(t);
   }, [seed]);
@@ -46,6 +49,7 @@ export default function Game() {
       <LoadingScreen />
       <HUD />
       <Toolbar />
+      <EmergencyOpsPanel />
       <DemandWidget />
       <CameraViews />
       <InspectorPanel />

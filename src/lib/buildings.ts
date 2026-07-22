@@ -59,6 +59,7 @@ export function makeBuilding(
     builtAt,
     variantSeed,
     status: "ok",
+    damage: 0,
   };
 }
 

@@ -989,3 +989,315 @@ kbd {
   color: var(--bad);
   border-color: rgba(255, 122, 107, 0.5);
 }
+
+/* ---------------------------------------------------------------------------
+   Emergency Operations panel (Section 2)
+--------------------------------------------------------------------------- */
+.eoc {
+  position: absolute;
+  top: 76px;
+  left: 12px;
+  width: 268px;
+  padding: 12px 12px 10px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(10px);
+  z-index: 40;
+  animation: slide-in 0.18s ease;
+  font-size: 12px;
+}
+
+.eoc--collapsed {
+  padding-bottom: 8px;
+}
+
+.eoc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eoc-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.eoc-title svg {
+  color: var(--bad);
+}
+
+.eoc-head-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.eoc-health {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--ink-dim);
+}
+
+.eoc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6a768e;
+}
+
+.eoc-health--ok .eoc-dot {
+  background: var(--good);
+  box-shadow: 0 0 6px rgba(111, 221, 139, 0.7);
+}
+
+.eoc-health--bad .eoc-dot {
+  background: var(--bad);
+  box-shadow: 0 0 6px rgba(255, 122, 107, 0.6);
+}
+
+.eoc-triggers {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.eoc-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--panel-border-strong);
+  background: var(--panel-soft);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s, border-color 0.15s;
+}
+
+.eoc-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.eoc-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.eoc-btn--rain {
+  border-color: rgba(85, 174, 242, 0.45);
+}
+
+.eoc-btn--rain svg {
+  color: #6fc3ff;
+}
+
+.eoc-btn--rain:hover:not(:disabled) {
+  background: rgba(85, 174, 242, 0.18);
+}
+
+.eoc-btn--fire {
+  border-color: rgba(255, 122, 60, 0.45);
+}
+
+.eoc-btn--fire svg {
+  color: #ff9a5c;
+}
+
+.eoc-btn--fire:hover:not(:disabled) {
+  background: rgba(255, 122, 60, 0.16);
+}
+
+.eoc-btn--retry {
+  width: 100%;
+  margin-top: 8px;
+  border-color: rgba(255, 179, 92, 0.5);
+  color: var(--warn);
+}
+
+.eoc-target {
+  margin-top: 7px;
+  font-size: 11px;
+  color: var(--ink-dim);
+}
+
+.eoc-target b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.eoc-card {
+  margin-top: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--panel-soft);
+}
+
+.eoc-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.eoc-id {
+  font-family: "Cascadia Code", "SF Mono", Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--gold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eoc-badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.eoc-badge--amber { background: rgba(255, 179, 92, 0.16); color: var(--warn); }
+.eoc-badge--red { background: rgba(255, 92, 74, 0.2); color: #ff8577; animation: eoc-pulse 1.2s ease-in-out infinite; }
+.eoc-badge--blue { background: rgba(85, 174, 242, 0.18); color: #7cc4ff; }
+.eoc-badge--teal { background: rgba(90, 220, 200, 0.15); color: #74e0cd; }
+.eoc-badge--green { background: rgba(111, 221, 139, 0.16); color: var(--good); }
+
+@keyframes eoc-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.eoc-sub {
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--ink-dim);
+}
+
+.eoc-sev {
+  text-transform: capitalize;
+  font-weight: 600;
+}
+
+.eoc-sev--low { color: var(--ink-dim); }
+.eoc-sev--moderate { color: var(--warn); }
+.eoc-sev--high { color: #ff9a5c; }
+.eoc-sev--critical { color: var(--bad); }
+
+.eoc-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.eoc-metrics > div {
+  background: rgba(10, 15, 30, 0.45);
+  border-radius: 7px;
+  padding: 5px 6px;
+  text-align: center;
+}
+
+.eoc-metrics span {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.eoc-metrics span em {
+  font-style: normal;
+  font-weight: 500;
+  font-size: 9px;
+  color: var(--ink-dim);
+}
+
+.eoc-metrics label {
+  display: block;
+  margin-top: 1px;
+  font-size: 8.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-dim);
+}
+
+.eoc-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.pill--blue {
+  background: rgba(85, 174, 242, 0.16);
+  color: #7cc4ff;
+  border-color: rgba(85, 174, 242, 0.4);
+}
+
+.eoc-timeline {
+  margin-top: 9px;
+  border-top: 1px solid var(--panel-border);
+  padding-top: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 168px;
+  overflow-y: auto;
+}
+
+.eoc-ev {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--ink-dim);
+}
+
+.eoc-ev-time {
+  flex-shrink: 0;
+  width: 30px;
+  font-family: "Cascadia Code", "SF Mono", Consolas, monospace;
+  font-size: 9.5px;
+  color: rgba(159, 176, 207, 0.7);
+  padding-top: 1px;
+}
+
+.eoc-ev-msg {
+  flex: 1;
+}
+
+.eoc-ev svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.eoc-ev--sent { color: var(--good); }
+.eoc-ev--failed { color: var(--bad); }
+.eoc-ev--pending { color: var(--ink-dim); }
+.eoc-ev--sending { color: #7cc4ff; }
+.eoc-ev--skipped { color: rgba(159, 176, 207, 0.5); }
+
+.eoc-spin {
+  animation: eoc-rot 1s linear infinite;
+}
+
+@keyframes eoc-rot {
+  to { transform: rotate(360deg); }
+}

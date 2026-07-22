@@ -97,20 +97,57 @@ function useConstructionAnim(builtAt: number, group: React.RefObject<THREE.Group
   });
 }
 
+const CHAR_COLOR = new THREE.Color("#241d18");
+
 function ModelBuilding({ b }: { b: Building }) {
   const scene = useNormalizedScene(b.assetId, "building");
 
-  // Unpowered buildings go dark
+  // Material state: scorched (fire damage) > unpowered dark > original.
+  // Scorch clones per mesh (GLTF materials are shared across building clones).
   useEffect(() => {
+    const scorched = b.status === "burning" || b.damage > 0.02;
     scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       if (!mesh.userData.origMat) mesh.userData.origMat = mesh.material;
-      mesh.material = b.powered
-        ? (mesh.userData.origMat as THREE.Material)
-        : darkVariant(mesh.userData.origMat as THREE.Material);
+      const orig = mesh.userData.origMat as THREE.Material;
+      if (scorched) {
+        const src = orig as THREE.MeshStandardMaterial;
+        let scorch = mesh.userData.scorchMat as THREE.MeshStandardMaterial | undefined;
+        if (!scorch) {
+          scorch = src.clone();
+          mesh.userData.scorchMat = scorch;
+        }
+        if (scorch.isMeshStandardMaterial && src.isMeshStandardMaterial) {
+          const d = Math.min(1, Math.max(b.damage, b.status === "burning" ? 0.15 : 0));
+          scorch.color.copy(src.color).multiplyScalar(1 - 0.5 * d).lerp(CHAR_COLOR, 0.55 * d);
+          scorch.roughness = Math.min(1, src.roughness + 0.3 * d);
+          scorch.emissive.setRGB(0, 0, 0);
+          scorch.emissiveIntensity = 0; // burned windows stay dark at night
+        }
+        mesh.material = scorch;
+      } else {
+        mesh.material = b.powered ? orig : darkVariant(orig);
+        const scorch = mesh.userData.scorchMat as THREE.Material | undefined;
+        if (scorch) {
+          scorch.dispose();
+          delete mesh.userData.scorchMat;
+        }
+      }
     });
-  }, [scene, b.powered]);
+    return () => {
+      // Dispose per-building scorch clones when the mesh unmounts
+      scene.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const scorch = mesh.userData.scorchMat as THREE.Material | undefined;
+        if (scorch) {
+          scorch.dispose();
+          delete mesh.userData.scorchMat;
+        }
+      });
+    };
+  }, [scene, b.powered, b.status, b.damage]);
 
   return <primitive object={scene} />;
 }
@@ -185,7 +222,9 @@ const MemoBuilding = React.memo(BuildingMesh, (a, z) => {
     p.level === n.level &&
     p.powered === n.powered &&
     p.builtAt === n.builtAt &&
-    p.rotY === n.rotY
+    p.rotY === n.rotY &&
+    p.status === n.status &&
+    p.damage === n.damage
   );
 });
 
