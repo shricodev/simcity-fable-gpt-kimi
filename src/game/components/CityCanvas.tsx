@@ -17,6 +17,11 @@ import { PlacementController } from "./PlacementController";
 import { SelectionLayer } from "./SelectionLayer";
 import { FxLayer } from "./Fx";
 import { CameraRig, DEFAULT_OFFSET, DEFAULT_TARGET, DEFAULT_ZOOM } from "./CameraRig";
+import { RainLayer, MistLayer } from "./RainLayer";
+import { PuddleLayer } from "./PuddleLayer";
+import { FireLayer } from "./FireLayer";
+import { EmergencyVehicleLayer } from "./EmergencyVehicleLayer";
+import { RoadBlockLayer } from "./RoadBlockLayer";
 
 export function CityCanvas() {
   return (
@@ -49,6 +54,12 @@ export function CityCanvas() {
         <SelectionLayer />
         <FxLayer />
         <PlacementController />
+        <RainLayer />
+        <MistLayer />
+        <PuddleLayer />
+        <FireLayer />
+        <EmergencyVehicleLayer />
+        <RoadBlockLayer />
         <EffectComposer multisampling={4}>
           <N8AO halfRes intensity={2.1} aoRadius={1.15} distanceFalloff={0.9} quality="performance" />
           <Bloom mipmapBlur intensity={0.42} luminanceThreshold={0.68} luminanceSmoothing={0.22} />

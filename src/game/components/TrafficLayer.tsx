@@ -6,7 +6,7 @@ import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { ASSETS } from "../assets";
 import { findPath, reachableKeys } from "../city/roads";
-import { parseKey, tileToWorld, worldToTile } from "../city/grid";
+import { parseKey, tileToWorld, worldToTile, key } from "../city/grid";
 import { BALANCE, SPEED_MULTIPLIERS } from "../constants";
 import { mulberry32 } from "../rng";
 import { useCityStore } from "../store";
@@ -135,10 +135,17 @@ export function TrafficLayer() {
 
     const mult = SPEED_MULTIPLIERS[store.speed] ?? 0;
     if (mult === 0) return;
-    const dt = delta * mult;
+    const dt = delta * mult * store.incidentMods.trafficFactor;
     const { roads } = store;
     const rand = randRef.current;
     for (const car of carStore.cars) {
+      // hold position if the road ahead is blocked (e.g. flooding)
+      const lookX = car.obj.position.x + Math.sin(car.obj.rotation.y) * 0.4;
+      const lookZ = car.obj.position.z + Math.cos(car.obj.rotation.y) * 0.4;
+      const [lookTx, lookTy] = worldToTile(lookX, lookZ);
+      const ahead = roads[key(lookTx, lookTy)];
+      if (ahead?.blocked) continue;
+
       car.dist += car.speed * dt;
       if (car.dist >= car.total) {
         const endKey = car.pathKeys[car.pathKeys.length - 1];
@@ -199,24 +206,23 @@ function reconcileCars(scenes: THREE.Group[], now: number): boolean {
           ),
         );
 
-  // drop cars whose routes were bulldozed
+  // reroute cars whose paths cross blocked/removed roads; despawn only if
+  // no route exists at all
   const before = carStore.cars.length;
   carStore.cars = carStore.cars.filter((car) => {
     const ok = car.pathKeys.every((k) => roads[k] && !roads[k].blocked);
-    if (!ok) car.obj.removeFromParent();
-    return ok;
+    if (ok) return true;
+    const [tx, ty] = worldToTile(car.obj.position.x, car.obj.position.z);
+    const near = nearestRoadKey(roads, tx, ty);
+    const route = near ? buildRoute(roads, rand, near) : null;
+    if (route) {
+      applyRoute(car, route);
+      return true;
+    }
+    car.obj.removeFromParent();
+    return false;
   });
   if (carStore.cars.length !== before) changed = true;
-
-  // reroute cars whose start vanished (keeps them near current position)
-  for (const car of carStore.cars) {
-    if (!roads[car.pathKeys[0]]) {
-      const [tx, ty] = worldToTile(car.obj.position.x, car.obj.position.z);
-      const near = nearestRoadKey(roads, tx, ty);
-      const route = near ? buildRoute(roads, rand, near) : null;
-      if (route) applyRoute(car, route);
-    }
-  }
 
   while (carStore.cars.length > target) {
     const car = carStore.cars.pop();

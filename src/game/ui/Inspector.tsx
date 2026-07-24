@@ -274,6 +274,21 @@ function BuildingInspector({
             <Route size={10} /> {b.roadAccess ? "Road access" : "No road"}
           </span>
         )}
+        {b.disasterStatus === "burning" && (
+          <span className="state-chip bad">
+            <Flame size={10} /> Burning
+          </span>
+        )}
+        {b.disasterStatus === "damaged" && (
+          <span className="state-chip bad">
+            <Flame size={10} /> Damaged {Math.round(b.damage)}%
+          </span>
+        )}
+        {b.disasterStatus === "threatened" && (
+          <span className="state-chip bad">
+            <Flame size={10} /> Threatened
+          </span>
+        )}
         {b.kind === "power" && (
           <span className="state-chip ok">
             <Activity size={10} /> Operational
@@ -282,6 +297,26 @@ function BuildingInspector({
         {b.kind === "fire" && <span className="state-chip ok">Covering nearby homes</span>}
         {b.kind === "park" && <span className="state-chip ok">+Happiness nearby</span>}
       </div>
+
+      {b.damage > 0 && (
+        <div className="meter-row">
+          <div className="meter-head">
+            <span>Structural damage</span>
+            <b>{Math.round(b.damage)}%</b>
+          </div>
+          <div className="meter-track">
+            <div
+              className="meter-fill"
+              style={{ width: `${Math.min(100, b.damage)}%`, background: "#f87171" }}
+            />
+          </div>
+          <div className="em-sub" style={{ fontSize: 10 }}>
+            Output at {Math.round(b.outputMultiplier * 100)}% —{" "}
+            {b.disasterStatus === "damaged" ? "repair crews restoring automatically" : "repairs pending"}
+            {b.incidentId ? ` · ${b.incidentId}` : ""}
+          </div>
+        </div>
+      )}
 
       <div className="budget-rows">
         {taxBase > 0 && (

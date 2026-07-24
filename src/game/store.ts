@@ -20,6 +20,13 @@ import {
 } from "./city/engine";
 import { isWater, key, tileToWorld } from "./city/grid";
 import { generateStarterCity } from "./city/starter";
+import {
+  pickFireTarget,
+  startFireIncident,
+  startRainIncident,
+  tickIncident,
+} from "./incidents/engine";
+import { NEUTRAL_MODS, type CityIncident, type IncidentMods } from "./incidents/types";
 import { BALANCE, DEFAULT_SEED, SPEED_MULTIPLIERS } from "./constants";
 import type {
   Building,
@@ -72,6 +79,9 @@ interface CityState {
   camResetToken: number;
   camFocus: CameraFocus | null;
   lastFundsWarn: number;
+  incident: CityIncident | null;
+  incidentMods: IncidentMods;
+  incidentSerial: number;
 
   // actions
   initFromLocation: () => void;
@@ -93,6 +103,14 @@ interface CityState {
   resetCamera: () => void;
   focusCamera: (target: [number, number], zoom: number) => void;
   pushToast: (kind: Toast["kind"], text: string) => void;
+  triggerRain: () => void;
+  triggerFire: () => void;
+  markEventSending: (eventId: string) => void;
+  markEventSent: (eventId: string) => void;
+  markEventFailed: (eventId: string, error: string) => void;
+  setSlackRoot: (ts: string, permalink?: string) => void;
+  setSheetLogged: () => void;
+  setIncidentReportingError: (msg: string) => void;
 }
 
 function draftFrom(s: CityState): Draft {
@@ -117,6 +135,10 @@ function draftFrom(s: CityState): Draft {
     events: s.events,
     toasts: s.toasts,
     gameTime: s.gameTime,
+    incident: s.incident,
+    incidentMods: { ...s.incidentMods },
+    incidentLossAcc: 0,
+    incidentSerial: s.incidentSerial,
   };
 }
 
@@ -140,6 +162,9 @@ function applyDraft(s: CityState, d: Draft): Partial<CityState> {
     events: d.events,
     toasts: d.toasts,
     gameTime: d.gameTime,
+    incident: d.incident ? { ...d.incident } : null,
+    incidentMods: d.incidentMods,
+    incidentSerial: d.incidentSerial,
     ...computeJobTotals(d),
   };
 }
@@ -174,6 +199,10 @@ function buildInitialCity(seed: number): Partial<CityState> {
     events: [],
     toasts: [],
     gameTime: 0,
+    incident: null,
+    incidentMods: { ...NEUTRAL_MODS },
+    incidentLossAcc: 0,
+    incidentSerial: 1,
   };
 
   const starter = generateStarterCity(seed);
@@ -258,6 +287,9 @@ export const useCityStore = create<CityState>((set, get) => ({
   camResetToken: 0,
   camFocus: null,
   lastFundsWarn: 0,
+  incident: null,
+  incidentMods: { ...NEUTRAL_MODS },
+  incidentSerial: 1,
   ...buildInitialCity(DEFAULT_SEED),
 
   initFromLocation: () => {
@@ -372,6 +404,7 @@ export const useCityStore = create<CityState>((set, get) => ({
     const mult = SPEED_MULTIPLIERS[s.speed] ?? 0;
     if (mult === 0) return;
     const d = draftFrom(s);
+    tickIncident(d, dt * mult);
     tickSim(d, dt * mult);
     if (s.autoCycle) {
       d.timeOfDay = (d.timeOfDay + (dt * mult * 24) / 160) % 24;
@@ -400,10 +433,89 @@ export const useCityStore = create<CityState>((set, get) => ({
     }),
   pushFx: (fx) => set((s) => ({ fx: [...s.fx, { ...fx, id: s.fxId }], fxId: s.fxId + 1 })),
   removeFx: (id) => set((s) => ({ fx: s.fx.filter((f) => f.id !== id) })),
+  triggerRain: () => {
+    const s = get();
+    if (s.incident && s.incident.status !== "resolved") {
+      get().pushToast("warn", "An incident is already active — let it resolve first");
+      return;
+    }
+    const d = draftFrom(s);
+    if (!startRainIncident(d)) return;
+    set((st) => ({
+      ...applyDraft(st, d),
+      toasts: [...st.toasts.slice(-2), { id: ++toastCounter, kind: "info", text: "Heavy rain front approaching Metrovale" }],
+    }));
+  },
+
+  triggerFire: () => {
+    const s = get();
+    if (s.incident && s.incident.status !== "resolved") {
+      get().pushToast("warn", "An incident is already active — let it resolve first");
+      return;
+    }
+    const d = draftFrom(s);
+    const preferred =
+      s.selection?.type === "building" ? s.selection.id : undefined;
+    const target = pickFireTarget(d, preferred);
+    if (!target) {
+      get().pushToast("warn", "No developed building available as a fire target");
+      return;
+    }
+    startFireIncident(d, target);
+    set((st) => ({
+      ...applyDraft(st, d),
+      toasts: [...st.toasts.slice(-2), { id: ++toastCounter, kind: "error", text: `Fire reported at ${target.name}` }],
+    }));
+    // frame the incident
+    get().focusCamera([target.x + target.w / 2 - 12, target.y + target.d / 2 - 12], 55);
+  },
+
+  markEventSending: (eventId) =>
+    set((s) => updateEventStatus(s, eventId, "sending")),
+  markEventSent: (eventId) =>
+    set((s) => updateEventStatus(s, eventId, "sent")),
+  markEventFailed: (eventId, error) =>
+    set((s) => updateEventStatus(s, eventId, "failed", error)),
+  setSlackRoot: (ts, permalink) =>
+    set((s) =>
+      s.incident
+        ? {
+            incident: {
+              ...s.incident,
+              slackRootMessageTs: ts,
+              slackPermalink: permalink ?? s.incident.slackPermalink,
+            },
+          }
+        : {},
+    ),
+  setSheetLogged: () =>
+    set((s) => (s.incident ? { incident: { ...s.incident, sheetLogged: true } } : {})),
+  setIncidentReportingError: (msg) =>
+    set((s) => (s.incident ? { incident: { ...s.incident, reportingError: msg } } : {})),
+
   resetCamera: () => set((s) => ({ camResetToken: s.camResetToken + 1 })),
   focusCamera: (target, zoom) =>
     set((s) => ({ camFocus: { target, zoom, token: (s.camFocus?.token ?? 0) + 1 } })),
 }));
+
+function updateEventStatus(
+  s: CityState,
+  eventId: string,
+  status: "sending" | "sent" | "failed",
+  error?: string,
+): Partial<CityState> {
+  if (!s.incident) return {};
+  const timeline = s.incident.timeline.map((e) =>
+    e.id === eventId ? { ...e, externalReportStatus: status, error } : e,
+  );
+  const sent =
+    status === "sent"
+      ? [...s.incident.sentExternalEventIds, eventId]
+      : s.incident.sentExternalEventIds;
+  return {
+    incident: { ...s.incident, timeline, sentExternalEventIds: sent },
+  };
+}
 
 /** Is a tile next to a road (used by placement hints in UI). */
 export function selectRoadAccessForSelection(s: CityState): boolean | null {

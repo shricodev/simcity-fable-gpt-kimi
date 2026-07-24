@@ -42,22 +42,22 @@ const BuildingModel = memo(function BuildingModel({ b }: { b: Building }) {
   const group = useRef<THREE.Group>(null);
 
   const materials = useMemo(() => {
-    const mats: { mat: THREE.MeshStandardMaterial; base: THREE.Color }[] = [];
     model.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) {
         const mat = m.material as THREE.MeshStandardMaterial;
         // give the power plant a distinct warm-industrial cast
         if (b.kind === "power") mat.color.set("#ffd9a8");
-        mats.push({ mat, base: mat.color.clone() });
+        mat.userData.base = mat.color.clone();
       }
     });
-    return mats;
+    return null;
   }, [model, b.kind]);
 
   // refs below are only touched inside useFrame (never during render)
   const anim = useRef({ t: 1, key: -1 });
   const tint = useRef(1);
+  const lastApplied = useRef({ tint: 1, storm: -1 });
   const [puff, setPuff] = useState(false);
   const [prevKey, setPrevKey] = useState(b.animKey);
   if (prevKey !== b.animKey) {
@@ -79,13 +79,28 @@ const BuildingModel = memo(function BuildingModel({ b }: { b: Building }) {
     } else if (g.scale.y !== def.scale) {
       g.scale.set(def.scale, def.scale, def.scale);
     }
-    // power tint
-    const target = b.powered ? 1 : 0.48;
-    if (Math.abs(tint.current - target) > 0.005) {
-      tint.current += (target - tint.current) * Math.min(1, delta * 6);
+    // power tint + disaster charring + wet sheen (applied only on change)
+    const disasterDarken = b.damage > 0 ? (b.damage / 100) * 0.4 : 0;
+    const burnDarken = b.disasterStatus === "burning" ? 0.15 : 0;
+    const target = Math.max(0.32, (b.powered ? 1 : 0.48) - disasterDarken - burnDarken);
+    tint.current += (target - tint.current) * Math.min(1, delta * 6);
+    const storm = useCityStore.getState().incidentMods.stormFactor;
+    const la = lastApplied.current;
+    if (Math.abs(tint.current - la.tint) > 0.006 || Math.abs(storm - la.storm) > 0.01) {
+      la.tint = tint.current;
+      la.storm = storm;
       const v = tint.current;
-      for (const m of materials) m.mat.color.copy(m.base).multiplyScalar(v);
+      const wetRough = 1 - storm * 0.42;
+      g.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const mat = m.material as THREE.MeshStandardMaterial;
+        const base = mat.userData.base as THREE.Color | undefined;
+        if (base) mat.color.copy(base).multiplyScalar(v);
+        mat.roughness = wetRough;
+      });
     }
+    void materials;
   });
 
   const [cx, cz] = footprintCenter(b);

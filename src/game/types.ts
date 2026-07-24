@@ -36,6 +36,13 @@ export interface ZoneTile {
 
 export type BuildingStatus = "active";
 
+export type BuildingDisasterStatus =
+  | "normal"
+  | "threatened"
+  | "burning"
+  | "damaged"
+  | "closed";
+
 export interface Building {
   id: string;
   kind: BuildingKind;
@@ -64,6 +71,14 @@ export interface Building {
   placedAt: number;
   /** True while the spawn/upgrade animation plays (visual only). */
   animKey: number;
+  /** Disaster state (Section 2). */
+  disasterStatus: BuildingDisasterStatus;
+  /** 0..100 structural damage. */
+  damage: number;
+  /** Economic output multiplier from damage (1 = full). */
+  outputMultiplier: number;
+  /** Incident that damaged this building, if any. */
+  incidentId?: string;
 }
 
 export type Selection =

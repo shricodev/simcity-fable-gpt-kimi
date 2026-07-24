@@ -14,6 +14,10 @@ const FOG_NIGHT = new THREE.Color("#0b1226");
 const SUN_WARM = new THREE.Color("#ffedd2");
 const SUN_LOW = new THREE.Color("#ffb87a");
 const MOON = new THREE.Color("#7d92c4");
+const STORM_SKY = new THREE.Color("#3d4a5c");
+const STORM_FOG = new THREE.Color("#46536a");
+const STORM_LIGHT = new THREE.Color("#8fa5bd");
+const FLASH_COLOR = new THREE.Color("#dceaff");
 
 const tmpColor = new THREE.Color();
 const fog = new THREE.Fog("#a5cde8", 34, 95);
@@ -23,8 +27,12 @@ export function SceneEnvironment() {
   const sun = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
   const ambient = useRef<THREE.AmbientLight>(null);
+  const lightning = useRef<THREE.DirectionalLight>(null);
+  const stormSmooth = useRef(0);
+  const nextFlash = useRef(6);
+  const flash = useRef(0);
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     const scene = state.scene;
     const hour = useCityStore.getState().timeOfDay;
     const target = dayFactorAt(hour);
@@ -33,6 +41,28 @@ export function SceneEnvironment() {
     dayNight.nightF = 1 - dayNight.dayF;
     const dayF = dayNight.dayF;
     const nightF = 1 - dayF;
+
+    // storm intensity (smooth)
+    const stormTarget = useCityStore.getState().incidentMods.stormFactor;
+    stormSmooth.current += (stormTarget - stormSmooth.current) * Math.min(1, delta * 1.8);
+    const storm = stormSmooth.current;
+
+    // lightning flashes during peak storm
+    if (storm > 0.55) {
+      nextFlash.current -= delta;
+      if (nextFlash.current <= 0) {
+        nextFlash.current = 5 + Math.random() * 9;
+        flash.current = 1;
+      }
+    }
+    if (flash.current > 0) {
+      flash.current = Math.max(0, flash.current - delta * 5);
+      // double-pulse envelope
+      const e = Math.abs(Math.sin(flash.current * Math.PI * 2.2)) * flash.current;
+      if (lightning.current) lightning.current.intensity = e * 3.2;
+    } else if (lightning.current) {
+      lightning.current.intensity = 0;
+    }
 
     // Sun path: rises east (+x), sets west (-x)
     const sunAngle = ((hour - 6) / 24) * Math.PI * 2; // -PI/2 .. 3PI/2
@@ -44,23 +74,24 @@ export function SceneEnvironment() {
       const l = sun.current;
       if (isDay) {
         l.position.set(horizontal * 26, Math.max(3.5, elev * 30), 12 + elev * 4);
-        l.intensity = 0.25 + dayF * 2.1;
+        l.intensity = (0.25 + dayF * 2.1) * (1 - storm * 0.72);
         tmpColor.copy(SUN_LOW).lerp(SUN_WARM, Math.min(1, elev * 2.2));
       } else {
         // moonlight
         l.position.set(-14, 26, -10);
-        l.intensity = 0.24;
+        l.intensity = 0.24 * (1 - storm * 0.6);
         tmpColor.copy(MOON);
       }
+      if (storm > 0.02) tmpColor.lerp(STORM_LIGHT, storm * 0.5);
       l.color.copy(tmpColor);
     }
     if (hemi.current) {
-      hemi.current.intensity = 0.2 + dayF * 0.74;
-      tmpColor.copy(SKY_NIGHT).lerp(SKY_DAY, dayF);
+      hemi.current.intensity = (0.2 + dayF * 0.74) * (1 - storm * 0.25);
+      tmpColor.copy(SKY_NIGHT).lerp(SKY_DAY, dayF).lerp(STORM_SKY, storm * 0.75);
       hemi.current.color.copy(tmpColor);
     }
     if (ambient.current) {
-      ambient.current.intensity = 0.06 + nightF * 0.07;
+      ambient.current.intensity = 0.06 + nightF * 0.07 + storm * 0.05;
     }
 
     // sky + fog
@@ -69,12 +100,16 @@ export function SceneEnvironment() {
     } else {
       tmpColor.copy(SKY_NIGHT).lerp(SKY_DUSK, dayF / 0.55);
     }
+    tmpColor.lerp(STORM_SKY, storm * (0.55 + dayF * 0.3));
+    if (flash.current > 0) {
+      tmpColor.lerp(FLASH_COLOR, Math.abs(Math.sin(flash.current * Math.PI * 2.2)) * flash.current * 0.5);
+    }
     bg.copy(tmpColor);
     scene.background = bg;
-    const fogC = tmpColor.copy(FOG_NIGHT).lerp(FOG_DAY, dayF);
+    const fogC = tmpColor.copy(FOG_NIGHT).lerp(FOG_DAY, dayF).lerp(STORM_FOG, storm * 0.8);
     fog.color.copy(fogC);
-    fog.near = 30 - nightF * 6;
-    fog.far = 92 - nightF * 22;
+    fog.near = 30 - nightF * 6 - storm * 8;
+    fog.far = 92 - nightF * 22 - storm * 30;
     scene.fog = fog;
   });
 
@@ -97,6 +132,7 @@ export function SceneEnvironment() {
         shadow-bias={-0.00035}
         shadow-normalBias={0.025}
       />
+      <directionalLight ref={lightning} position={[6, 30, 4]} intensity={0} color="#cfe0ff" />
     </>
   );
 }

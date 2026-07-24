@@ -34,6 +34,10 @@ export interface Draft {
   events: GameEvent[];
   toasts: Toast[];
   gameTime: number;
+  incident: import("../incidents/types").CityIncident | null;
+  incidentMods: import("../incidents/types").IncidentMods;
+  incidentLossAcc: number;
+  incidentSerial: number;
 }
 
 export function emit(draft: Draft, type: GameEvent["type"], message?: string) {
@@ -241,6 +245,9 @@ export function createBuilding(
     status: "active",
     placedAt: draft.gameTime,
     animKey: 1,
+    disasterStatus: "normal",
+    damage: 0,
+    outputMultiplier: 1,
   };
   draft.buildings = { ...draft.buildings, [b.id]: b };
   return b;
@@ -448,7 +455,9 @@ function economyTick(draft: Draft) {
 
   // ---------- power ----------
   const plants = buildings.filter((b) => b.kind === "power");
-  draft.powerCap = plants.length * B.powerPlantCapacity;
+  draft.powerCap = Math.round(
+    plants.length * B.powerPlantCapacity * draft.incidentMods.powerCapFactor,
+  );
   const sorted = [...buildings].sort(
     (a, b2) =>
       POWER_PRIORITY[a.kind] - POWER_PRIORITY[b2.kind] || a.placedAt - b2.placedAt,
@@ -493,7 +502,7 @@ function economyTick(draft: Draft) {
   let remaining = workers;
   const fills = new Map<string, number>();
   for (const b of jobBuildings) {
-    const eff = b.powered && b.roadAccess ? 1 : 0.4;
+    const eff = (b.powered && b.roadAccess ? 1 : 0.4) * b.outputMultiplier;
     const want = Math.min(b.jobs, Math.round(b.jobs * eff));
     const fill = Math.min(want, remaining);
     fills.set(b.id, fill);
@@ -510,6 +519,8 @@ function economyTick(draft: Draft) {
   // ---------- money ----------
   let income = 0;
   let expenses = 0;
+  let incidentLoss = 0;
+  const incMods = draft.incidentMods;
   for (const b of Object.values(draft.buildings)) {
     const ratio =
       b.kind === "residential"
@@ -520,17 +531,24 @@ function economyTick(draft: Draft) {
           ? b.jobsFilled / b.jobs
           : 0;
     const wide = b.w * b.d > 1;
+    const wideMult = b.kind === "industrial" ? 1.7 : 1.8;
     const base =
       b.kind === "residential"
-        ? B.residential[b.level as 1 | 2].tax * (wide ? 1.8 : 1)
+        ? B.residential[b.level as 1 | 2].tax * (wide ? wideMult : 1)
         : b.kind === "commercial"
-          ? B.commercial[b.level as 1 | 2].tax * (wide ? 1.8 : 1)
+          ? B.commercial[b.level as 1 | 2].tax * (wide ? wideMult : 1)
           : b.kind === "industrial"
-            ? B.industrial.tax * (wide ? 1.7 : 1)
+            ? B.industrial.tax * (wide ? wideMult : 1)
             : 0;
     const powerFactor = b.powered ? 1 : 0.25;
     const roadFactor = b.roadAccess ? 1 : 0.5;
-    income += base * ratio * powerFactor * roadFactor;
+    const incidentFactor =
+      (b.kind === "commercial" || b.kind === "industrial" ? incMods.incomeFactor : 1) *
+      b.outputMultiplier;
+    const gross = base * ratio * powerFactor * roadFactor;
+    income += gross * incidentFactor;
+    // real measured loss attributed to the incident
+    if (incidentFactor < 1) incidentLoss += gross * (1 - incidentFactor);
 
     if (b.kind === "park") expenses += B.upkeep.park;
     else if (b.kind === "fire") expenses += B.upkeep.fire;
@@ -540,6 +558,7 @@ function economyTick(draft: Draft) {
   expenses += Object.keys(draft.roads).length * B.upkeep.road;
   draft.funds += income - expenses;
   draft.cashflow = { income, expenses };
+  draft.incidentLossAcc += incidentLoss;
 
   // ---------- demand ----------
   const housingCap = Object.values(draft.buildings)
@@ -597,7 +616,8 @@ function economyTick(draft: Draft) {
     B.happiness.fireCoverageBonus * (fireCovered / n) -
     B.happiness.industrialPenalty * (indAdjacent / n) -
     B.happiness.unemploymentPenalty * unemployment +
-    (draft.funds < 0 ? -B.happiness.bankruptPenalty : 2);
+    (draft.funds < 0 ? -B.happiness.bankruptPenalty : 2) -
+    draft.incidentMods.happinessPenalty;
   target = clamp(target, B.happiness.min, B.happiness.max);
   draft.happiness = lerp(draft.happiness, target, 0.25);
 
@@ -605,6 +625,7 @@ function economyTick(draft: Draft) {
   for (const b of Object.values(draft.buildings)) {
     if (b.level !== 1) continue;
     if (b.kind !== "residential" && b.kind !== "commercial") continue;
+    if (b.disasterStatus !== "normal") continue;
     if (b.age < B.upgrade.minAgeSeconds) continue;
     if (!b.powered || !b.roadAccess) continue;
     if (draft.happiness < B.upgrade.minHappiness) continue;

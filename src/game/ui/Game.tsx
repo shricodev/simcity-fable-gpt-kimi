@@ -10,6 +10,8 @@ import { Inspector } from "../ui/Inspector";
 import { CityPanel } from "../ui/CityPanel";
 import { WelcomeOverlay, ResetModal } from "../ui/WelcomeOverlay";
 import { LoadingOverlay, Toasts } from "../ui/Toasts";
+import { EmergencyPanel } from "../ui/EmergencyPanel";
+import { IncidentReporter } from "../incidents/reporter";
 import type { ToolId } from "../types";
 
 const HOTKEYS: Record<string, ToolId> = {
@@ -70,11 +72,13 @@ export function Game() {
       <TopBar />
       <CityPanel />
       <Inspector />
+      <EmergencyPanel />
       <Toolbar />
       <Toasts />
       <WelcomeOverlay />
       <ResetModal />
       <LoadingOverlay />
+      <IncidentReporter />
     </div>
   );
 }
