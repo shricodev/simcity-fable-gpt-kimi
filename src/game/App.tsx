@@ -11,6 +11,7 @@ import { useSearchParams } from "next/navigation";
 import { CITY_NAME } from "./config/balance";
 import { useGame } from "./state/store";
 import { BootScreen } from "./ui/BootScreen";
+import { EmergencyPanel, IntegrationHealthProbe } from "./ui/EmergencyPanel";
 import { Inspector } from "./ui/Inspector";
 import {
   Alerts,
@@ -116,8 +117,11 @@ function Harborline() {
           <div className="hb-side">
             <Inspector />
             <Alerts />
+            <EmergencyPanel />
             <BudgetPanel />
           </div>
+
+          <IntegrationHealthProbe />
 
           <HoverReadout />
           <Toasts />

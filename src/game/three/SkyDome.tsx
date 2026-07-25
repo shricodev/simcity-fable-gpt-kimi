@@ -127,7 +127,7 @@ export function SkyDome() {
     }
 
     // The environment only needs to track the broad phase of the day.
-    const bucket = skyBucket(s.night, s.elevation);
+    const bucket = skyBucket(s.night, s.elevation, s.storm);
     if (bucket !== envBucket.current) {
       envBucket.current = bucket;
       (env.meshes[0].material as MeshBasicMaterial).color.copy(s.zenith);
@@ -161,7 +161,15 @@ export function SkyDome() {
   );
 }
 
-/** Quantises the sky so the (relatively costly) PMREM bake happens rarely. */
-function skyBucket(night: number, elevation: number): number {
-  return Math.round(night * 12) * 32 + Math.round(elevation / 8);
+/**
+ * Quantises the sky so the (relatively costly) PMREM bake happens rarely. Storm is
+ * part of the key: without it an overcast sky would keep the clear-weather
+ * environment map and the whole city would stay lit for sunshine.
+ */
+function skyBucket(night: number, elevation: number, storm: number): number {
+  return (
+    Math.round(night * 12) * 512 +
+    Math.round(elevation / 8) * 16 +
+    Math.round(storm * 6)
+  );
 }

@@ -3,7 +3,12 @@
  * Section 2 will hang incident reporting off the same names without touching callers.
  */
 
-import type { Building, CityStats, RoadTile } from "./types";
+import type {
+  Building,
+  CityIncident,
+  CityStats,
+  RoadTile,
+} from "./types";
 
 export type GameEvent =
   | { type: "BUILDING_PLACED"; building: Building }
@@ -17,7 +22,18 @@ export type GameEvent =
   | { type: "POWER_SHORTAGE"; usage: number; capacity: number; affected: number }
   | { type: "POWER_RESTORED" }
   | { type: "CITY_SNAPSHOT"; stats: CityStats }
-  | { type: "PLACEMENT_REJECTED"; reason: string };
+  | { type: "PLACEMENT_REJECTED"; reason: string }
+  // ── Section 2: disaster response ─────────────────────────────────────────
+  | { type: "INCIDENT_STARTED"; incident: CityIncident }
+  | { type: "INCIDENT_STATUS_CHANGED"; incident: CityIncident }
+  | { type: "ROAD_BLOCKED"; incident: CityIncident; roads: RoadTile[] }
+  | { type: "ROAD_REOPENED"; incident: CityIncident }
+  | { type: "POWER_DISRUPTED"; incident: CityIncident; capacityLost: number }
+  | { type: "BUILDING_DAMAGED"; incident: CityIncident; building: Building }
+  | { type: "RESPONSE_DISPATCHED"; incident: CityIncident; stationName: string }
+  | { type: "FIRE_SPREAD"; incident: CityIncident; building: Building }
+  | { type: "INCIDENT_CONTAINED"; incident: CityIncident }
+  | { type: "INCIDENT_RESOLVED"; incident: CityIncident };
 
 export type EventType = GameEvent["type"];
 

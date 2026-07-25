@@ -4,12 +4,16 @@ import { Suspense, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { AdaptiveDpr, Preload } from "@react-three/drei";
 import { NoToneMapping, PCFShadowMap } from "three";
+import { BlockedRoads } from "./BlockedRoads";
 import { CameraRig } from "./CameraRig";
 import { CityLayers } from "./CityLayers";
+import { FireFx } from "./FireFx";
 import { Effects } from "./Effects";
 import { Lighting } from "./Lighting";
 import { NightLights } from "./NightLights";
 import { Placement } from "./Placement";
+import { Rain } from "./Rain";
+import { Responder } from "./Responder";
 import { SelectionFx } from "./SelectionFx";
 import { SimDriver } from "./SimDriver";
 import { SkyDome } from "./SkyDome";
@@ -18,6 +22,7 @@ import { Smoke } from "./Smoke";
 import { Terrain } from "./Terrain";
 import { Traffic } from "./Traffic";
 import { Water } from "./Water";
+import { WetSurfaces } from "./WetSurfaces";
 
 export function CityCanvas({ onReady }: { onReady: () => void }) {
   const [quality] = useState<"high" | "low">("high");
@@ -47,6 +52,8 @@ export function CityCanvas({ onReady }: { onReady: () => void }) {
 
         <Terrain />
         <Water />
+        {/* Rain is procedural, so it does not need to wait on the GLB bundle. */}
+        <Rain />
         <Placement />
         <SelectionFx />
         <SimDriver />
@@ -65,6 +72,11 @@ function CityScene({ onReady }: { onReady: () => void }) {
       <Traffic />
       <NightLights />
       <Smoke />
+      {/* Disaster layers need the asset bundle, so they live inside Suspense. */}
+      <WetSurfaces />
+      <BlockedRoads />
+      <FireFx />
+      <Responder />
       <Preload all />
       <ReadySignal onReady={onReady} />
     </>

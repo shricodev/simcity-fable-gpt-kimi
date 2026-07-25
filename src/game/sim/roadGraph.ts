@@ -144,13 +144,20 @@ export function roadDirection(
   return { x: dx / len, z: dz / len };
 }
 
+export type PathOptions = {
+  /** Emergency traffic may cross a closure; civilian traffic may not. */
+  ignoreBlocked?: boolean;
+  maxNodes?: number;
+};
+
 /** Breadth-first path between two road tiles. Returns tile coords, or null. */
 export function findPath(
   roads: RoadMap,
   from: { x: number; z: number },
   to: { x: number; z: number },
-  maxNodes = 2400,
+  options: PathOptions = {},
 ): Array<{ x: number; z: number }> | null {
+  const { ignoreBlocked = false, maxNodes = 2400 } = options;
   const startKey = tileKey(from.x, from.z);
   const goalKey = tileKey(to.x, to.z);
   if (startKey === goalKey) return [{ ...from }];
@@ -173,7 +180,8 @@ export function findPath(
       const nKey = tileKey(nx, nz);
       if (cameFrom.has(nKey)) continue;
       const tile = roads.get(nKey);
-      if (!tile || tile.blocked) continue;
+      if (!tile) continue;
+      if (tile.blocked && !ignoreBlocked) continue;
       cameFrom.set(nKey, curKey);
       queue.push({ x: nx, z: nz });
     }

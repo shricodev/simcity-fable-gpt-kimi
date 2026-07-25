@@ -13,12 +13,14 @@ import {
   Vector3,
 } from "three";
 import { GRID, TRAFFIC } from "../config/balance";
+import { RAIN } from "../config/disasters";
 import { VEHICLE_IDS } from "../assets/registry";
 import { useAssetBundle } from "../assets/useAssets";
 import { findPath, tileKey, type RoadMap } from "../sim/roadGraph";
 import { speedMultiplier, useGame } from "../state/store";
 import { useSkyState } from "./SkyContext";
 import { radialGlowTexture } from "./glow";
+import { RESPONDER_ASSET_ID } from "./Responder";
 
 type Vehicle = {
   model: number;
@@ -52,10 +54,17 @@ function randomRoad(roads: RoadMap, rnd: () => number) {
   return null;
 }
 
-function assignRoute(v: Vehicle, roads: RoadMap, rnd: () => number): boolean {
-  const from = v.path.length > 0 ? v.path[v.path.length - 1] : randomRoad(roads, rnd);
+function assignRoute(
+  v: Vehicle,
+  roads: RoadMap,
+  rnd: () => number,
+  origin?: { x: number; z: number },
+): boolean {
+  const from =
+    origin ?? (v.path.length > 0 ? v.path[v.path.length - 1] : randomRoad(roads, rnd));
   if (!from) return false;
-  if (!roads.has(tileKey(from.x, from.z))) return false;
+  const fromTile = roads.get(tileKey(from.x, from.z));
+  if (!fromTile) return false;
 
   for (let attempt = 0; attempt < 6; attempt++) {
     const to = randomRoad(roads, rnd);
@@ -88,26 +97,55 @@ export function Traffic() {
   const rnd = useRef(() => Math.random());
 
   const models = useMemo(
-    () => VEHICLE_IDS.filter((id) => bundle[id]).map((id) => bundle[id]),
+    () =>
+      VEHICLE_IDS.filter((id) => bundle[id] && id !== RESPONDER_ASSET_ID).map(
+        (id) => bundle[id],
+      ),
     [bundle],
   );
 
-  // Rebuild routes whenever the road network changes so bulldozing never strands a car.
+  /**
+   * The road network changed: a tile was bulldozed, or a disaster closed one.
+   * Any car whose remaining route crosses a gone-or-closed tile is rerouted from
+   * where it currently is. Only a car with nowhere left to go fades out — that is
+   * what makes a flooded street read as a detour rather than a cull.
+   */
   useEffect(() => {
     const roads = useGame.getState().roads;
     for (const v of vehicles.current) {
-      const stillValid = v.path.every((p) => roads.has(tileKey(p.x, p.z)));
-      if (!stillValid) {
-        v.path = v.path.slice(0, Math.max(1, v.leg + 1));
+      if (v.dying) continue;
+      const remaining = v.path.slice(v.leg);
+      const passable = remaining.every((p) => {
+        const tile = roads.get(tileKey(p.x, p.z));
+        return tile !== undefined && !tile.blocked;
+      });
+      if (passable) continue;
+
+      // Fall back to the last tile the car has actually reached.
+      const here = v.path[Math.min(v.leg, v.path.length - 1)];
+      const hereTile = here ? roads.get(tileKey(here.x, here.z)) : undefined;
+      if (!hereTile || hereTile.blocked) {
         v.dying = true;
+        continue;
       }
+      v.path = [here];
+      v.leg = 0;
+      v.t = 0;
+      if (!assignRoute(v, roads, rnd.current, here)) v.dying = true;
     }
   }, [structureVersion]);
 
   useFrame((_, rawDelta) => {
     const state = useGame.getState();
     const roads = state.roads;
-    const speed = speedMultiplier(state.time.speed);
+    // Wet roads slow everyone down. Folding it into `speed` covers both the
+    // advance and the turn rate in one place.
+    const incident = state.incident;
+    const weatherScale =
+      incident && incident.type === "rain" && incident.status !== "resolved"
+        ? 1 - (1 - RAIN.trafficSpeedFactor) * incident.intensity
+        : 1;
+    const speed = speedMultiplier(state.time.speed) * weatherScale;
     const delta = Math.min(rawDelta, 0.1);
     const list = vehicles.current;
 

@@ -175,6 +175,9 @@ export function makeBuilding(params: {
     ageTicks: 0,
     developTicks: 0,
     integrity: 1,
+    outputMultiplier: 1,
+    temporarilyUninhabitable: false,
+    repairSecondsLeft: 0,
     builtAt: now,
   };
 }

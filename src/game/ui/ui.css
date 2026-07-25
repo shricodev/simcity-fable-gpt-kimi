@@ -1053,3 +1053,228 @@
     padding: 8px 11px;
   }
 }
+
+/* ── Emergency Operations ────────────────────────────────────────────────── */
+
+.hb-eoc-triggers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-bottom: 11px;
+}
+
+.hb-eoc-trigger {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 11px 6px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--hb-line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--hb-text-dim);
+  font-size: 11.5px;
+  font-weight: 620;
+  transition: background 130ms ease, border-color 130ms ease, transform 130ms ease;
+}
+
+.hb-eoc-trigger[data-kind="rain"] {
+  --eoc-accent: #57b6e8;
+}
+.hb-eoc-trigger[data-kind="fire"] {
+  --eoc-accent: #f2713d;
+}
+
+.hb-eoc-trigger:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--eoc-accent);
+  color: var(--hb-text);
+  transform: translateY(-1px);
+}
+
+.hb-eoc-trigger:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.hb-eoc-trigger-icon {
+  color: var(--eoc-accent);
+}
+
+.hb-eoc-trigger-label {
+  line-height: 1;
+}
+
+/* The reason a trigger is unavailable, revealed on hover so it never shouts. */
+.hb-eoc-trigger-reason {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 200px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(9, 15, 22, 0.97);
+  border: 1px solid var(--hb-line);
+  box-shadow: var(--hb-shadow-sm);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--hb-text-dim);
+  text-align: left;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 130ms ease;
+  z-index: 30;
+}
+
+.hb-eoc-trigger:hover .hb-eoc-trigger-reason {
+  opacity: 1;
+}
+
+.hb-eoc-hint {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--hb-text-faint);
+}
+
+.hb-eoc-headline {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 3px;
+}
+
+.hb-eoc-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  animation: hb-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes hb-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.75);
+  }
+}
+
+.hb-eoc-id {
+  font-family: var(--hb-mono);
+  font-size: 11px;
+  color: var(--hb-text);
+  letter-spacing: -0.01em;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hb-eoc-stage {
+  font-size: 12px;
+  font-weight: 620;
+  color: var(--hb-text-dim);
+  margin-bottom: 8px;
+}
+
+.hb-eoc-timeline {
+  margin-top: 11px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hb-line);
+}
+
+.hb-eoc-event {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 4px 0;
+  font-size: 11.5px;
+  line-height: 1.42;
+  color: var(--hb-text-dim);
+}
+
+.hb-eoc-event-body {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.hb-eoc-badge {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.hb-eoc-badge[data-status="sent"] {
+  color: var(--hb-res);
+}
+.hb-eoc-badge[data-status="failed"] {
+  color: var(--hb-crit);
+}
+.hb-eoc-badge[data-status="pending"] {
+  color: var(--hb-text-faint);
+}
+.hb-eoc-badge[data-status="skipped"] {
+  background: rgba(150, 184, 220, 0.2);
+  width: 5px;
+  height: 5px;
+  margin-top: 6px;
+  margin-left: 4px;
+  margin-right: 5px;
+}
+
+.hb-eoc-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(239, 101, 96, 0.16);
+  color: var(--hb-crit);
+  font-size: 10px;
+  font-weight: 640;
+}
+
+.hb-eoc-retry:hover {
+  background: rgba(239, 101, 96, 0.28);
+}
+
+.hb-spin {
+  animation: hb-spin 1s linear infinite;
+}
+
+@keyframes hb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Damage readout inside the building inspector. */
+.hb-damage-bar {
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.36);
+  overflow: hidden;
+  margin-top: 3px;
+}
+
+.hb-damage-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--hb-warn), var(--hb-crit));
+  transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}

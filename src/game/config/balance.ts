@@ -92,6 +92,15 @@ export const CIVIC_POWER: Record<CivicKind, number> = {
 
 export const POWER_PLANT_CAPACITY = 1_000;
 
+/**
+ * Fire-station service area, in tiles (Chebyshev). Section 1 hard-coded this as a
+ * bare `5` in SelectionFx and the Inspector and nothing consumed it; the disaster
+ * system makes it real — fires inside coverage are contained faster and spread less.
+ */
+export const FIRE_STATION = {
+  coverageRadius: 5,
+} as const;
+
 /** Money per occupied unit per economy tick. */
 export const TAX: Record<ZoneKind, number> = {
   residential: 1.15,

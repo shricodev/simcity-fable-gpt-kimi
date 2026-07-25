@@ -3,7 +3,7 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { AdditiveBlending, Color, DoubleSide, Group, Mesh, MeshBasicMaterial } from "three";
-import { GRID, type CivicKind } from "../config/balance";
+import { FIRE_STATION, GRID, type CivicKind } from "../config/balance";
 import { ZONE_COLORS } from "../config/theme";
 import { HAPPINESS } from "../config/balance";
 import { useGame } from "../state/store";
@@ -73,7 +73,7 @@ export function SelectionFx() {
           b.kind === "park"
             ? HAPPINESS.parkRadius
             : b.kind === "fire"
-              ? 5
+              ? FIRE_STATION.coverageRadius
               : (b.kind as CivicKind) === "power"
                 ? 0
                 : 0,

@@ -182,6 +182,8 @@ export const SKY_RAMP: SkyStop[] = [
 ];
 
 export type SkyState = {
+  /** 0 = clear, 1 = full storm. Written by SkyProvider, read by every renderer. */
+  storm: number;
   zenith: Color;
   horizon: Color;
   ground: Color;
@@ -209,6 +211,7 @@ function lerpColorInto(target: Color, a: string, b: string, t: number) {
 
 export function createSkyState(): SkyState {
   return {
+    storm: 0,
     zenith: new Color(),
     horizon: new Color(),
     ground: new Color(),

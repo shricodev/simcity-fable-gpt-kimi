@@ -29,6 +29,8 @@ const MARGIN = 3;
  */
 const NIGHT_GROUND = new Color("#7d93bb").convertSRGBToLinear();
 const DAY_GROUND = new Color(1, 1, 1);
+/** Rain-soaked ground: darker and cooler, never blue-washed. */
+const WET_GROUND = new Color("#8a97a4").convertSRGBToLinear();
 
 export function Terrain() {
   const sky = useSkyState();
@@ -197,8 +199,17 @@ export function Terrain() {
   // Grass stays stubbornly green under a blue night sky, so the whole ground is
   // tinted cool after dusk — the cheapest way to make night actually feel like night.
   useFrame(() => {
-    const night = sky.current.night;
+    const { night, storm } = sky.current;
     material.color.copy(DAY_GROUND).lerp(NIGHT_GROUND, night * 0.85);
+    if (storm > 0.002) {
+      // Wet earth darkens and takes a low, broad sheen.
+      material.color.lerp(WET_GROUND, storm * 0.55);
+      material.roughness = 0.94 - storm * 0.34;
+      material.metalness = storm * 0.12;
+    } else {
+      material.roughness = 0.94;
+      material.metalness = 0;
+    }
   });
 
   if (!geometry) return null;

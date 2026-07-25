@@ -6,6 +6,7 @@ import {
   SPEEDS,
   START,
   TICK,
+  formatMoney,
   type SpeedId,
   type StructureKind,
 } from "../config/balance";
@@ -14,10 +15,13 @@ import { emit } from "./events";
 import type {
   Alert,
   Building,
+  CityIncident,
   CityStats,
   Demand,
+  DisasterType,
   Economy,
   HappinessReason,
+  IntegrationHealth,
   RoadTile,
   Selection,
   TimeState,
@@ -33,6 +37,20 @@ import {
   type RoadMap,
 } from "../sim/roadGraph";
 import { canBulldoze, canPlace, roadRun, type WorldSnapshot } from "../sim/placement";
+import {
+  createFireIncident,
+  createRainIncident,
+  pickFireTarget,
+  stepIncident,
+  stepRepairs,
+  type IncidentContext,
+} from "../sim/incidents";
+import { DISASTER_LABEL, RAIN, SEVERITY_LABEL, phasesFor } from "../config/disasters";
+import {
+  queueIncidentReport,
+  resetReporting,
+  setReportStatusSink,
+} from "../net/reporting";
 import {
   applyPower,
   computeDemand,
@@ -95,6 +113,14 @@ export type GameState = {
   confirmReset: boolean;
   alerts: Alert[];
 
+  // ── Disaster response ────────────────────────────────────────────────────
+  /** At most one major incident runs at a time. */
+  incident: CityIncident | null;
+  /** Most recent resolved incidents, newest first. */
+  incidentHistory: CityIncident[];
+  integration: IntegrationHealth | null;
+  integrationChecking: boolean;
+
   // ── Actions ──────────────────────────────────────────────────────────────
   init: (seed: number) => void;
   resetCity: () => void;
@@ -115,6 +141,18 @@ export type GameState = {
   advanceClock: (simSeconds: number) => void;
   cityTick: () => void;
   economyTick: () => void;
+
+  triggerDisaster: (type: DisasterType) => boolean;
+  /** Reason the trigger is unavailable, or null when it can be used. */
+  disasterBlockedReason: (type: DisasterType) => string | null;
+  setIntegration: (health: IntegrationHealth | null) => void;
+  setIntegrationChecking: (checking: boolean) => void;
+  markReportStatus: (
+    incidentId: string,
+    eventId: string,
+    status: "sending" | "sent" | "failed",
+    detail?: { slackTs?: string; permalink?: string; sheetLogged?: boolean; error?: string },
+  ) => void;
 
   snapshot: () => WorldSnapshot;
 };
@@ -188,7 +226,13 @@ export const useGame = create<GameState>((set, get) => ({
   confirmReset: false,
   alerts: [],
 
+  incident: null,
+  incidentHistory: [],
+  integration: null,
+  integrationChecking: false,
+
   init: (seed) => {
+    resetReporting();
     const city = generateCity(seed);
     const occupancy = rebuildOccupancy(city.buildings);
     refreshRoadAccess(city.buildings, city.roads);
@@ -214,6 +258,8 @@ export const useGame = create<GameState>((set, get) => ({
       selection: null,
       tool: "select",
       alerts: [],
+      incident: null,
+      incidentHistory: [],
     });
   },
 
@@ -429,6 +475,104 @@ export const useGame = create<GameState>((set, get) => ({
     return true;
   },
 
+  disasterBlockedReason: (type) => {
+    const s = get();
+    if (s.incident && s.incident.status !== "resolved") {
+      return `${DISASTER_LABEL[s.incident.type]} incident ${s.incident.id} is still active.`;
+    }
+    if (type === "fire") {
+      const target = pickFireTarget(
+        s.buildings,
+        s.selection?.type === "building" ? s.selection.id : undefined,
+        s.seed,
+      );
+      if (!target) return "No developed building is available to ignite.";
+    }
+    return null;
+  },
+
+  triggerDisaster: (type) => {
+    const s = get();
+    // Single source of truth for the guard, so a double click cannot race it.
+    if (s.disasterBlockedReason(type)) return false;
+
+    const ctx: IncidentContext = {
+      buildings: s.buildings,
+      roads: s.roads,
+      terrain: s.terrain,
+      seed: s.seed,
+      stats: s.stats,
+      economy: s.economy,
+      now: Date.now(),
+    };
+
+    let incident: CityIncident;
+    if (type === "rain") {
+      incident = createRainIncident(ctx);
+    } else {
+      const target = pickFireTarget(
+        s.buildings,
+        s.selection?.type === "building" ? s.selection.id : undefined,
+        s.seed,
+      );
+      if (!target) return false;
+      incident = createFireIncident(ctx, target);
+    }
+
+    set({
+      incident,
+      structureVersion: s.structureVersion + 1,
+      simVersion: s.simVersion + 1,
+      // Show the player exactly what is burning.
+      selection:
+        type === "fire" && incident.targetBuildingId
+          ? { type: "building", id: incident.targetBuildingId }
+          : s.selection,
+    });
+
+    emit({ type: "INCIDENT_STARTED", incident });
+    for (const entry of incident.timeline) {
+      if (entry.externalReportStatus === "pending") {
+        queueIncidentReport(incident, entry);
+      }
+    }
+    return true;
+  },
+
+  setIntegration: (integration) => set({ integration }),
+  setIntegrationChecking: (integrationChecking) => set({ integrationChecking }),
+
+  markReportStatus: (incidentId, evtId, status, detail) =>
+    set((s) => {
+      const apply = (inc: CityIncident): CityIncident => {
+        if (inc.id !== incidentId) return inc;
+        const timeline = inc.timeline.map((e) =>
+          e.id === evtId
+            ? { ...e, externalReportStatus: status, error: detail?.error }
+            : e,
+        );
+        const sent =
+          status === "sent" && !inc.sentExternalEventIds.includes(evtId)
+            ? [...inc.sentExternalEventIds, evtId]
+            : inc.sentExternalEventIds;
+        return {
+          ...inc,
+          timeline,
+          sentExternalEventIds: sent,
+          slackRootMessageTs: detail?.slackTs ?? inc.slackRootMessageTs,
+          slackPermalink: detail?.permalink ?? inc.slackPermalink,
+          sheetLogged: detail?.sheetLogged ?? inc.sheetLogged,
+          reportingError: status === "failed" ? detail?.error : undefined,
+        };
+      };
+
+      return {
+        incident: s.incident ? apply(s.incident) : s.incident,
+        incidentHistory: s.incidentHistory.map(apply),
+        simVersion: s.simVersion + 1,
+      };
+    }),
+
   advanceClock: (simSeconds) =>
     set((s) => {
       const hours = (simSeconds * TICK.clockMinutesPerSecond) / 60;
@@ -445,6 +589,43 @@ export const useGame = create<GameState>((set, get) => ({
     const s = get();
     const buildings = s.buildings;
     const before = s.stats.population;
+    const dt = TICK.city;
+
+    // ── Disasters run first, so damage feeds power and the economy this tick ──
+    let incident = s.incident;
+    let incidentStructural = false;
+    let resolvedIncident: CityIncident | null = null;
+    const toReport: Array<{ incident: CityIncident; eventId: string }> = [];
+
+    if (incident && incident.status !== "resolved") {
+      const ctx: IncidentContext = {
+        buildings,
+        roads: s.roads,
+        terrain: s.terrain,
+        seed: s.seed,
+        stats: s.stats,
+        economy: s.economy,
+        now: Date.now(),
+      };
+      // stepIncident mutates the incident object in place; clone so React sees it.
+      const working: CityIncident = {
+        ...incident,
+        timeline: [...incident.timeline],
+        affectedBuildingIds: [...incident.affectedBuildingIds],
+        damagedBuildingIds: [...incident.damagedBuildingIds],
+        blockedRoadIds: [...incident.blockedRoadIds],
+        sentExternalEventIds: [...incident.sentExternalEventIds],
+      };
+      const step = stepIncident(working, ctx, dt);
+      incident = working;
+      incidentStructural = step.structural;
+      for (const entry of step.reportable) {
+        toReport.push({ incident: working, eventId: entry.id });
+      }
+      if (step.resolved) resolvedIncident = working;
+    }
+
+    const repairsChanged = stepRepairs(buildings, dt);
 
     const { developed, upgraded } = developAndUpgrade(
       buildings,
@@ -455,7 +636,14 @@ export const useGame = create<GameState>((set, get) => ({
     );
 
     growOccupancy(buildings, s.stats, s.demand);
-    const power = applyPower(buildings);
+
+    // A storm at its peak takes a slice of generating capacity off the grid.
+    const capacityPenalty =
+      incident && incident.type === "rain" && incident.status !== "resolved"
+        ? RAIN.powerCapacityLossFactor * incident.intensity
+        : 0;
+
+    const power = applyPower(buildings, capacityPenalty);
     const stats = computeStats(buildings, s.roads, power, s.stats.happiness);
     const happiness = computeHappiness(
       buildings,
@@ -463,21 +651,53 @@ export const useGame = create<GameState>((set, get) => ({
       power,
       s.economy.funds,
       s.stats.happiness,
+      incident && incident.status !== "resolved" ? incident : null,
     );
     stats.happiness = happiness.value;
 
-    const structureChanged = developed.length > 0 || upgraded.length > 0;
+    if (incident && incident.status !== "resolved") {
+      incident.peakPowerCapacityLoss = Math.max(
+        incident.peakPowerCapacityLoss,
+        Math.round(
+          (s.stats.powerCapacity || power.capacity) - power.capacity > 0
+            ? (s.stats.powerCapacity || power.capacity) - power.capacity
+            : incident.peakPowerCapacityLoss,
+        ),
+      );
+      incident.happinessDelta =
+        Math.round((stats.happiness - incident.baselineHappiness) * 10) / 10;
+    }
+
+    const structureChanged =
+      developed.length > 0 || upgraded.length > 0 || incidentStructural || repairsChanged;
+
+    const history =
+      resolvedIncident !== null
+        ? [resolvedIncident, ...s.incidentHistory].slice(0, 8)
+        : s.incidentHistory;
 
     set({
       power,
       stats,
       happinessReasons: happiness.reasons,
+      incident,
+      incidentHistory: history,
       simVersion: s.simVersion + 1,
       structureVersion: structureChanged
         ? s.structureVersion + 1
         : s.structureVersion,
       time: { ...s.time, ticks: s.time.ticks + 1 },
     });
+
+    // Reporting happens after the state write so the queue sees final numbers.
+    for (const item of toReport) {
+      const current = get().incident;
+      const entry = current?.timeline.find((e) => e.id === item.eventId);
+      if (current && entry) queueIncidentReport(current, entry);
+    }
+    if (resolvedIncident) {
+      emit({ type: "INCIDENT_RESOLVED", incident: resolvedIncident });
+    }
 
     developed.forEach((b) => emit({ type: "BUILDING_DEVELOPED", building: b }));
     upgraded.forEach((b) => emit({ type: "BUILDING_UPGRADED", building: b }));
@@ -496,6 +716,21 @@ export const useGame = create<GameState>((set, get) => ({
     const demand = computeDemand(s.stats, s.demand, s.buildings);
 
     const alerts: Alert[] = [];
+    // economyTick rebuilds this array from scratch, so an incident alert has to be
+    // composed here rather than pushed from the disaster code.
+    const active = s.incident;
+    if (active && active.status !== "resolved") {
+      const phase = phasesFor(active.type)[active.phase];
+      alerts.push({
+        id: `incident-${active.id}`,
+        level: active.severity === "critical" || active.severity === "high" ? "critical" : "warn",
+        title: `${DISASTER_LABEL[active.type]} — ${SEVERITY_LABEL[active.severity]}`,
+        detail: `${active.id} · ${phase?.label ?? active.status}${
+          active.targetName ? ` at ${active.targetName}` : ""
+        }. Estimated loss ${formatMoney(active.economicLoss)}.`,
+        at: performance.now(),
+      });
+    }
     if (s.power.shortage) {
       alerts.push({
         id: "power",
@@ -552,6 +787,11 @@ export const useGame = create<GameState>((set, get) => ({
     emit({ type: "CITY_SNAPSHOT", stats: s.stats });
   },
 }));
+
+// The reporting queue reports back through the store without importing it.
+setReportStatusSink((incidentId, evtId, status, detail) =>
+  useGame.getState().markReportStatus(incidentId, evtId, status, detail),
+);
 
 export const speedMultiplier = (id: SpeedId) =>
   SPEEDS.find((s) => s.id === id)?.multiplier ?? 1;

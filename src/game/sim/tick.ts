@@ -15,12 +15,14 @@ import {
 } from "../config/balance";
 import type {
   Building,
+  CityIncident,
   CityStats,
   Demand,
   Economy,
   HappinessReason,
 } from "../state/types";
 import type { RoadMap } from "./roadGraph";
+import { FIRE, RAIN } from "../config/disasters";
 
 export function isZone(kind: Building["kind"]): kind is ZoneKind {
   return kind === "residential" || kind === "commercial" || kind === "industrial";
@@ -28,8 +30,13 @@ export function isZone(kind: Building["kind"]): kind is ZoneKind {
 
 export function buildingPower(b: Building): number {
   if (b.status === "zoned") return 0;
-  if (isZone(b.kind)) return POWER_USE[b.kind][b.level - 1];
-  return CIVIC_POWER[b.kind as CivicKind] ?? 0;
+  // A burning or closed building is off the grid entirely.
+  if (b.status === "burning" || b.status === "closed") return 0;
+  const base = isZone(b.kind)
+    ? POWER_USE[b.kind][b.level - 1]
+    : (CIVIC_POWER[b.kind as CivicKind] ?? 0);
+  // A damaged building running at reduced output also draws less.
+  return b.status === "damaged" ? Math.round(base * b.outputMultiplier) : base;
 }
 
 /** Chebyshev distance between two building footprint centres, in tiles. */
@@ -52,15 +59,20 @@ export type PowerResult = {
  * Citywide capacity, no grid to wire. When demand exceeds supply the lowest-priority
  * buildings go dark first, so the player can see which districts to fix.
  */
-export function applyPower(buildings: Map<string, Building>): PowerResult {
+export function applyPower(
+  buildings: Map<string, Building>,
+  /** Fraction of generating capacity knocked out by an active incident. */
+  capacityPenalty = 0,
+): PowerResult {
   let capacity = 0;
   const consumers: Building[] = [];
 
   for (const b of buildings.values()) {
     if (b.kind === "power" && b.status !== "zoned" && b.integrity > 0) {
-      capacity += POWER_PLANT_CAPACITY;
+      // Damage scales output rather than switching it off outright.
+      capacity += POWER_PLANT_CAPACITY * b.integrity;
     }
-    if (b.status === "zoned") {
+    if (b.status === "zoned" || b.status === "burning" || b.status === "closed") {
       b.powered = false;
       continue;
     }
@@ -72,6 +84,8 @@ export function applyPower(buildings: Map<string, Building>): PowerResult {
     return i === -1 ? POWER_PRIORITY.length : i;
   };
   consumers.sort((a, b) => rank(a.kind) - rank(b.kind));
+
+  capacity = Math.round(capacity * (1 - capacityPenalty));
 
   let usage = 0;
   let unpowered = 0;
@@ -108,12 +122,14 @@ export function computeStats(
     if (b.kind === "park") parks++;
     if (b.status === "zoned") continue;
     built++;
+    const offline = b.status === "burning" || b.status === "closed";
     if (b.kind === "residential") {
-      population += b.occupancy;
-      housing += b.capacity;
+      // Displaced residents are not counted while the building is uninhabitable.
+      population += offline ? 0 : b.occupancy;
+      housing += offline ? 0 : Math.round(b.capacity * b.outputMultiplier);
     } else if (b.kind === "commercial" || b.kind === "industrial") {
-      jobs += b.capacity;
-      jobsFilled += b.occupancy;
+      jobs += offline ? 0 : Math.round(b.capacity * b.outputMultiplier);
+      jobsFilled += offline ? 0 : b.occupancy;
     }
   }
 
@@ -153,6 +169,12 @@ export function growOccupancy(
     if (b.status === "zoned" || !isZone(b.kind)) continue;
     b.ageTicks++;
 
+    if (b.status === "burning" || b.status === "closed" || b.temporarilyUninhabitable) {
+      // Occupants have left; they come back once the building reopens.
+      b.occupancy = Math.max(0, b.occupancy - b.capacity * 0.35);
+      continue;
+    }
+
     if (!b.powered || !b.roadAccess) {
       // Dark or cut off: people and businesses drift away, but never to zero.
       const floor = b.capacity * GROWTH.minOccupancyFraction;
@@ -174,6 +196,7 @@ export function growOccupancy(
       target = b.capacity * Math.min(1, 0.35 + supply * 0.65);
     }
 
+    target = Math.min(target, b.capacity * b.outputMultiplier);
     b.occupancy += (target - b.occupancy) * GROWTH.occupancyRate;
     if (Math.abs(b.occupancy - target) < 0.05) b.occupancy = target;
     b.occupancy = Math.max(0, Math.min(b.capacity, b.occupancy));
@@ -197,6 +220,8 @@ export function developAndUpgrade(
 
   for (const b of buildings.values()) {
     if (!isZone(b.kind)) continue;
+    // Nothing develops or upgrades while it is caught up in an incident.
+    if (b.status === "burning" || b.status === "closed" || b.status === "damaged") continue;
     const d = demand[b.kind];
 
     if (b.status === "zoned") {
@@ -262,8 +287,8 @@ export function runEconomy(
   for (const b of buildings.values()) {
     if (b.status === "zoned") continue;
     if (isZone(b.kind)) {
-      if (b.powered && b.roadAccess) {
-        incomeByKind[b.kind] += b.occupancy * TAX[b.kind];
+      if (b.powered && b.roadAccess && b.status !== "burning" && b.status !== "closed") {
+        incomeByKind[b.kind] += b.occupancy * TAX[b.kind] * b.outputMultiplier;
       }
     } else {
       expensesByKind[b.kind as CivicKind] += UPKEEP[b.kind];
@@ -354,6 +379,8 @@ export function computeHappiness(
   power: PowerResult,
   funds: number,
   current: number,
+  /** Active incident, so the disruption shows up as a real happiness reason. */
+  incident?: CityIncident | null,
 ): HappinessResult {
   const homes: Building[] = [];
   const parks: Building[] = [];
@@ -454,6 +481,21 @@ export function computeHappiness(
   if (funds < HAPPINESS.brokeThreshold) {
     value -= HAPPINESS.brokePenalty;
     reasons.push({ text: "The city treasury is nearly empty", delta: -HAPPINESS.brokePenalty });
+  }
+
+  // An active disaster is the loudest thing happening to the city; it has to be
+  // big enough to survive the top-3 reason cut.
+  if (incident && incident.status !== "resolved") {
+    const scale = incident.type === "rain" ? RAIN.happinessPenalty : FIRE.happinessPenalty;
+    const penalty = scale * Math.max(0.35, incident.intensity);
+    value -= penalty;
+    reasons.push({
+      text:
+        incident.type === "rain"
+          ? "Flooding and storm disruption are upsetting residents"
+          : "A building fire is alarming the neighbourhood",
+      delta: -penalty,
+    });
   }
 
   const clamped = Math.max(HAPPINESS.min, Math.min(HAPPINESS.max, value));

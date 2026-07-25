@@ -31,6 +31,31 @@ export type DrawLists = {
 const DEG = Math.PI / 180;
 const unpoweredTint = new Color(0.4, 0.42, 0.5);
 const fireTint = new Color(1.25, 0.62, 0.55);
+/**
+ * Disaster tints. These are shared module-level Colors multiplied over the palette
+ * texture — the same channel `unpoweredTint` already uses. They are read once per
+ * buildDrawLists call, so the animated flicker lives in FireFx, not here; the
+ * building itself just carries a static scorch.
+ */
+const burningTint = new Color(0.52, 0.34, 0.28);
+const damagedTint = new Color(0.6, 0.55, 0.52);
+const closedTint = new Color(0.44, 0.41, 0.4);
+const threatenedTint = new Color(1.08, 0.92, 0.78);
+
+function disasterTint(b: Building): Color | undefined {
+  switch (b.status) {
+    case "burning":
+      return burningTint;
+    case "closed":
+      return closedTint;
+    case "damaged":
+      return damagedTint;
+    case "threatened":
+      return threatenedTint;
+    default:
+      return undefined;
+  }
+}
 
 function push(map: Map<string, InstanceSpec[]>, assetId: string, spec: InstanceSpec) {
   let list = map.get(assetId);
@@ -126,7 +151,8 @@ export function buildDrawLists(
     const yaw = yawToward(cx, cz, cx + dir.x, cz + dir.z);
     const rnd = (salt: number) => noise2(b.origin.x, b.origin.z, seed ^ salt);
     const dim = !b.powered && b.status !== "zoned";
-    const tint = dim ? unpoweredTint : undefined;
+    const damageTint = disasterTint(b);
+    const tint = damageTint ?? (dim ? unpoweredTint : undefined);
 
     if (b.status === "zoned") {
       pads.push({
@@ -162,6 +188,25 @@ export function buildDrawLists(
       x: worldX(cx + dir.x * fz + side.x * fx),
       z: worldZ(cz + dir.z * fz + side.z * fx),
     });
+
+    // Debris marks a building that has been through a fire, so the damage still
+    // reads after the flames are out.
+    if (b.status === "damaged" || b.status === "closed") {
+      const pieces = b.status === "closed" ? 4 : 2;
+      for (let i = 0; i < pieces; i++) {
+        const angle = rnd(0x91 + i) * Math.PI * 2;
+        const radius = 0.36 + rnd(0xa1 + i) * 0.22;
+        push(models, "cone-01", {
+          key: `dbg:${b.id}:${i}`,
+          x: worldX(cx + Math.cos(angle) * radius),
+          y: 0,
+          z: worldZ(cz + Math.sin(angle) * radius),
+          rotationY: angle,
+          scale: 1.3 + rnd(0xb1 + i) * 0.7,
+          instant: true,
+        });
+      }
+    }
 
     switch (b.kind) {
       case "residential": {
@@ -341,7 +386,7 @@ export function buildDrawLists(
           z: p.z,
           rotationY: yaw,
           scale: 0.86,
-          tint: dim ? unpoweredTint : fireTint,
+          tint: damageTint ?? (dim ? unpoweredTint : fireTint),
           bornAt: b.builtAt,
           instant: b.builtAt === 0,
         });

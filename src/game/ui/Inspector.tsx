@@ -5,6 +5,7 @@ import {
   BULLDOZE,
   CAPACITY,
   COSTS,
+  FIRE_STATION,
   GROWTH,
   HAPPINESS,
   POWER_PLANT_CAPACITY,
@@ -120,6 +121,34 @@ export function Inspector() {
 }
 
 function StatusChip({ building }: { building: Building }) {
+  if (building.status === "burning") {
+    return (
+      <span className="hb-chip" style={{ color: "var(--hb-crit)" }}>
+        On fire
+      </span>
+    );
+  }
+  if (building.status === "closed") {
+    return (
+      <span className="hb-chip" style={{ color: "var(--hb-crit)" }}>
+        Closed — under repair
+      </span>
+    );
+  }
+  if (building.status === "damaged") {
+    return (
+      <span className="hb-chip" style={{ color: "var(--hb-warn)" }}>
+        Damaged — reduced output
+      </span>
+    );
+  }
+  if (building.status === "threatened") {
+    return (
+      <span className="hb-chip" style={{ color: "var(--hb-warn)" }}>
+        Threatened by fire
+      </span>
+    );
+  }
   if (building.status === "zoned") {
     return (
       <span className="hb-chip" style={{ color: "var(--hb-warn)" }}>
@@ -207,6 +236,8 @@ function BuildingCard({
       <div style={{ marginBottom: 10 }}>
         <StatusChip building={b} />
       </div>
+
+      <DisasterRows building={b} />
 
       <div className="hb-rows">
         {b.status === "zoned" ? (
@@ -310,7 +341,7 @@ function BuildingCard({
           </>
         ) : b.kind === "fire" ? (
           <>
-            <Row label="Coverage radius" value="5 tiles" />
+            <Row label="Coverage radius" value={`${FIRE_STATION.coverageRadius} tiles`} />
             <Row
               label="Power draw"
               value={`${buildingPower(b)} MW`}
@@ -360,6 +391,73 @@ function BuildingCard({
   );
 }
 
+/**
+ * Condition readout for a building caught up in an incident. Renders nothing at all
+ * for a healthy building, so the inspector stays uncluttered in normal play.
+ */
+function DisasterRows({ building: b }: { building: Building }) {
+  const damage = Math.max(0, Math.min(1, 1 - b.integrity));
+  const affected =
+    b.status === "burning" ||
+    b.status === "damaged" ||
+    b.status === "closed" ||
+    b.status === "threatened" ||
+    damage > 0.005;
+
+  if (!affected) return null;
+
+  return (
+    <div
+      style={{
+        marginBottom: 10,
+        paddingBottom: 8,
+        borderBottom: "1px solid var(--hb-line)",
+      }}
+    >
+      <div className="hb-row hb-meter-row">
+        <div style={{ width: "100%" }}>
+          <div className="hb-meter-head">
+            <span className="hb-row-key">Structural damage</span>
+            <span className="hb-row-val bad">{Math.round(damage * 100)}%</span>
+          </div>
+          <div className="hb-damage-bar">
+            <div className="hb-damage-fill" style={{ width: `${damage * 100}%` }} />
+          </div>
+        </div>
+      </div>
+
+      <div className="hb-rows">
+        <Row
+          label="Output"
+          value={`${Math.round(b.outputMultiplier * 100)}% of normal`}
+          tone={b.outputMultiplier >= 0.99 ? "good" : b.outputMultiplier > 0 ? "warn" : "bad"}
+        />
+        {b.temporarilyUninhabitable && (
+          <Row label="Occupants" value="Displaced" tone="bad" />
+        )}
+        {b.repairSecondsLeft > 0 && (
+          <Row
+            label="Repairs"
+            value={`${Math.ceil(b.repairSecondsLeft)}s remaining`}
+            tone="warn"
+          />
+        )}
+        {b.incidentId && (
+          <div className="hb-row">
+            <span className="hb-row-key">Incident</span>
+            <span
+              className="hb-row-val"
+              style={{ fontFamily: "var(--hb-mono)", fontSize: 10.5 }}
+            >
+              {b.incidentId}
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function RoadCard({ road, onClose }: { road: RoadTile; onClose: () => void }) {
   const bulldoze = useGame((s) => s.bulldoze);
   const connections = DIRECTIONS.filter((_, i) => road.mask & (1 << i));
@@ -382,6 +480,17 @@ function RoadCard({ road, onClose }: { road: RoadTile; onClose: () => void }) {
       </div>
 
       <div className="hb-rows">
+        {road.blocked && (
+          <Row
+            label="Status"
+            value={
+              road.blockedReason === "flood"
+                ? "Flooded — closed to traffic"
+                : "Closed for emergency response"
+            }
+            tone="bad"
+          />
+        )}
         <Row label="Layout" value={piece.asset.replace("road-", "").replace(/-/g, " ")} />
         <Row
           label="Connects"
